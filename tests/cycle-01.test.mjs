@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { dateForDay, journalAvailable, localDate, readVoyage, updateVoyage, voyageDay, withJournal } from '../app/model.js';
+import { buildPrompt } from '../app/prompt-builder.js';
+import { routeFormats } from '../app/prompts.js';
+
+test('航海日数は端末の暦日を使い、欠航日や夏時間でずれない', () => {
+  assert.equal(localDate(new Date(2026, 11, 7, 23, 59)), '2026-12-07');
+  assert.equal(localDate(new Date(2026, 11, 8, 0, 0)), '2026-12-08');
+  assert.equal(dateForDay('2026-12-31', 2), '2027-01-01');
+  assert.equal(dateForDay('2028-02-28', 2), '2028-02-29');
+  assert.equal(voyageDay('2026-03-07', '2026-03-09'), 3);
+  assert.equal(voyageDay('2026-10-31', '2026-11-02'), 3);
+  assert.equal(voyageDay('2026-12-07', '2026-12-06'), 1);
+  assert.equal(voyageDay('2026-12-07', '2027-12-07'), 100);
+  assert.equal(journalAvailable('2026-12-07', 1, '2026-12-07'), false);
+  assert.equal(journalAvailable('2026-12-07', 2, '2026-12-07'), false);
+  assert.equal(journalAvailable('2026-12-07', 8, '2026-12-14'), true);
+  assert.equal(journalAvailable('2026-12-07', 9, '2026-12-15'), false);
+});
+
+test('朝・夜・贈り物の更新と再読込は、他の日付や将来の項目を保持する', () => {
+  let raw = null;
+  const storage = { getItem: () => raw, setItem: (_, value) => { raw = value; } };
+  const day2 = '2026-12-08';
+  const day3 = '2026-12-09';
+  const original = { ...readVoyage(storage), futureField: '保持' };
+  updateVoyage(storage, () => original);
+  updateVoyage(storage, value => withJournal(value, day2, 'morning', { body: 7 }));
+  updateVoyage(storage, value => withJournal(value, day3, 'morning', { body: 9 }));
+  updateVoyage(storage, value => withJournal(value, day2, 'evening', { title: '波' }));
+  updateVoyage(storage, value => withJournal(value, day2, 'gift', '静かな朝'));
+  updateVoyage(storage, value => withJournal(value, day2, 'evening', { title: '潮' }));
+  const persisted = readVoyage(storage);
+  assert.deepEqual(persisted.journals, {
+    [day2]: { morning: { body: 7 }, evening: { title: '潮' }, gift: '静かな朝' },
+    [day3]: { morning: { body: 9 } }
+  });
+  assert.equal(persisted.futureField, '保持');
+  const fail = { ...storage, setItem: () => { throw new Error('QuotaExceeded'); } };
+  assert.throws(() => updateVoyage(fail, value => withJournal(value, day2, 'gift', '失敗')), /QuotaExceeded/);
+  assert.deepEqual(readVoyage(storage), persisted);
+  assert.throws(() => readVoyage({ getItem: () => '{"version":2}' }), /Unsupported/);
+});
+
+test('登録済みプロンプトに対応する記録と形式を差し込む', () => {
+  const voyage = {
+    departedOn: '2026-12-07',
+    islands: { 0: '海辺' },
+    present: '旅を準備中',
+    destination: { name: '碧の島', future: '海を見る', why: '静かな時間' },
+    names: { fairy: 'ソワ', adventurer: 'れも' },
+    week: { quests: ['散歩', '', '読書'] },
+    journals: {
+      '2026-12-08': {
+        morning: { wish: '満足感', quests: ['散歩', '', '読書'] },
+        evening: { title: '波の音', checked: ['散歩', '', '古いクエスト'] },
+        gift: '例文'
+      }
+    }
+  };
+  const ids = ['P01','P02','P03','P04','P05','P06','P07','P08','fairy','week'];
+  for (const id of ids) {
+    const text = buildPrompt(id, voyage, { day: 2, island: 0, format: 'PC壁紙' });
+    assert.doesNotMatch(text, /\{[^}]+\}|［[^］]+］/);
+  }
+  assert.match(buildPrompt('P02', voyage, { island: 0 }), /住まい・習慣/);
+  assert.match(buildPrompt('P04', voyage), /暮らし：海辺/);
+  assert.doesNotMatch(buildPrompt('P05', voyage), /静かな時間|## 旅のキャッチコピー/);
+  assert.match(buildPrompt('P06', voyage, { day: 2 }), /満足感/);
+  const evening = buildPrompt('P07', voyage, { day: 2 });
+  assert.match(evening, /散歩（取り組んだ）/);
+  assert.match(evening, /読書（未チェック）/);
+  assert.doesNotMatch(evening, /例文|古いクエスト/);
+  assert.match(buildPrompt('fairy', voyage), /出航日：2026-12-07/);
+  for (const format of Object.keys(routeFormats)) {
+    const route = buildPrompt('P08', voyage, { format });
+    assert.ok(route.includes(routeFormats[format]));
+    assert.match(route, /2026-12-08 ～ 2026-12-14/);
+    assert.match(route, /#78AABF/);
+    assert.doesNotMatch(route, /旅のキャッチコピー：/);
+  }
+  voyage.destination.tagline = '波とともに {そのまま}';
+  assert.match(buildPrompt('P08', voyage, { format: 'PC壁紙' }), /波とともに \{そのまま\}/);
+});

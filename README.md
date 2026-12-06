@@ -25,11 +25,21 @@
 
 ## ドキュメント
 
-要件定義書は `docs/requirements.md` に格納予定。
+[全体要件](docs/requirements.md)・[サイクル1の開発範囲](docs/development/cycle-01.md)・[実装時の判断と検証](docs/development/cycle-01-implementation.md)
 
 ## 開発状況
 
-要件定義・初期開発段階。技術構成、起動方法、公開方法は確定後に追記する。
+サイクル1では出港準備からDAY 8までの航海日誌を利用できます。静的HTML・CSS・JavaScriptで動作します。
+
+## ローカル起動とテスト
+
+リポジトリの直下で `python3 -m http.server 8000` を実行し、[localhost:8000](http://localhost:8000/) をブラウザで開きます。
+
+日付、保存、プロンプトの自動テストは Node.js 22 以降で `node --test tests/cycle-01.test.mjs` を実行します。
+
+## GitHub Pages
+
+マージ後、リポジトリの **Settings → Pages** で **Deploy from a branch** を選び、ブランチを **main**、フォルダを **/(root)** に設定します。デプロイ後、Pages 設定に表示された HTTPS URL を開きます。非公開リポジトリから利用できるプランと、サイトの公開範囲は GitHub の設定を確認してください。[GitHub Pages の公開元を設定する](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
 ## データとプライバシー
 
