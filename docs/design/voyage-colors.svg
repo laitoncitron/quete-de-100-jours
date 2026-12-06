@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="620" viewBox="0 0 800 620" role="img" aria-labelledby="title desc">
+<title id="title">Les couleurs du voyage — 航海を彩る三つの色</title>
+<desc id="desc">ペールミントは可能性、潮風は方向性、Violetは思い出を表す。</desc>
+<rect width="800" height="620" rx="24" fill="#F7FAF9"/>
+<rect x="20" y="20" width="760" height="580" rx="16" fill="none" stroke="#C5B6D4"/>
+<path d="M44 65V44H320 M756 65V44H480 M44 555V576H320 M756 555V576H480" fill="none" stroke="#C5B6D4" stroke-width="1.5"/>
+<path d="M400 35l9 9-9 9-9-9z M400 567l9 9-9 9-9-9z" fill="#DFBF7D"/>
+<g fill="#294E59" font-family="Georgia, 'Hiragino Sans', 'Noto Sans CJK JP', sans-serif">
+<text x="400" y="94" text-anchor="middle" font-size="29" font-style="italic">Les couleurs du voyage</text>
+<text x="400" y="126" text-anchor="middle" font-size="20">航海を彩る三つの色</text>
+<g transform="translate(62 155)">
+<rect width="120" height="120" rx="18" fill="#C2E5DF"/>
+<g transform="translate(60 60)" fill="none" stroke="#294E59" stroke-width="3.5" stroke-linecap="round"><path d="M-36 16H36 M-29 26H29 M-22 16a22 22 0 0 1 44 0 M0 -16V-30 M-27 -9l-10 -10 M27 -9l10 -10 M-37 5h-8 M37 5h8"/></g>
+<text x="145" y="23" font-size="23" font-weight="bold">ペールミント</text><text x="145" y="52" font-size="20">可能性</text><text x="145" y="80" font-size="18">今日という一日を思い描く。</text><text x="145" y="106" font-size="15">朝の航海日誌 · #C2E5DF</text>
+</g>
+<path d="M62 289H738" stroke="#C5B6D4" opacity=".6"/>
+<g transform="translate(62 302)">
+<rect width="120" height="120" rx="18" fill="#78AABF"/>
+<g transform="translate(60 60)" fill="none" stroke="#294E59" stroke-width="3.5" stroke-linejoin="round"><circle r="35"/><path d="M13 -22L5 5L-13 22L-5 -5Z"/><path d="M0 -35V-28 M35 0H28 M0 35V28 M-35 0H-28"/></g>
+<text x="145" y="23" font-size="23" font-weight="bold">潮風</text><text x="145" y="52" font-size="20">方向性</text><text x="145" y="80" font-size="18">これから進む航路を選ぶ。</text><text x="145" y="106" font-size="15">一週間の航路 · #78AABF</text>
+</g>
+<path d="M62 436H738" stroke="#C5B6D4" opacity=".6"/>
+<g transform="translate(62 449)">
+<rect width="120" height="120" rx="18" fill="#C5B6D4"/>
+<g transform="translate(60 60)" fill="none" stroke="#294E59" stroke-width="3.5" stroke-linejoin="round"><path d="M8 -32A33 33 0 1 0 30 15A29 29 0 0 1 8 -32Z"/><path d="M25 -30v18 M16 -21h18 M40 -8v12 M34 -2h12" stroke-linecap="round"/></g>
+<text x="145" y="23" font-size="23" font-weight="bold">Violet</text><text x="145" y="52" font-size="20">思い出</text><text x="145" y="80" font-size="18">過ごした時間を宝物にする。</text><text x="145" y="106" font-size="15">夜の航海日誌・週次振り返り · #C5B6D4</text>
+</g></g></svg>
