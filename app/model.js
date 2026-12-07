@@ -21,14 +21,24 @@ export function journalAvailable(departedOn, day, today = localDate()) {
   return day >= 2 && day <= lastJournalDay && dateForDay(departedOn, day) <= today;
 }
 
+function emptyVoyage(step = 'intro') {
+  return { version: 1, step, islands: {}, journals: {} };
+}
+
 export function readVoyage(storage) {
   const raw = storage.getItem(storageKey);
-  if (raw === null) return { version: 1, step: 'intro', islands: {}, journals: {} };
+  if (raw === null) return emptyVoyage();
   const voyage = JSON.parse(raw);
   if (voyage?.version !== 1 || !voyage.islands || !voyage.journals) {
     throw new Error('Unsupported voyage data');
   }
   return voyage;
+}
+
+export function restartVoyage(storage) {
+  const next = emptyVoyage('preparation');
+  storage.setItem(storageKey, JSON.stringify(next));
+  return next;
 }
 
 export function updateVoyage(storage, update) {
