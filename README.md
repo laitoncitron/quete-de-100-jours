@@ -39,7 +39,9 @@
 
 ## GitHub Pages
 
-マージ後、リポジトリの **Settings → Pages** で **Deploy from a branch** を選び、ブランチを **main**、フォルダを **/(root)** に設定します。デプロイ後、Pages 設定に表示された HTTPS URL を開きます。非公開リポジトリから利用できるプランと、サイトの公開範囲は GitHub の設定を確認してください。[GitHub Pages の公開元を設定する](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+初回のみ **Settings → Pages → Build and deployment → Source** で **GitHub Actions** を選びます。公開URLとカスタムドメインの設定はそのまま使用します。
+
+`main` にマージすると、テスト成功後に `index.html` と `app/` が公開されます。手動で公開する場合は **Actions → Deploy GitHub Pages → Run workflow** を開き、`main` を選んで実行します。[GitHub Pages の公開元を設定する](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
 ## データとプライバシー
 
