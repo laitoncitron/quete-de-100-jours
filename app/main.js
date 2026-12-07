@@ -10,6 +10,9 @@ const home = byId('home');
 const dialog = byId('prompt');
 const promptText = byId('promptText');
 const notice = byId('notice');
+const restartDialog = byId('restart-dialog');
+const restartCancel = byId('restart-cancel');
+const storageRiskMessage = '航海の記録は、今お使いのブラウザに保存されます。別の端末やブラウザには引き継がれません。ブラウザのデータを削除すると、航海の記録が失われることがあります。バックアップ・復元機能は、現在準備中です。大切な記録は、別の場所にも残しておくことをおすすめします。';
 let voyage;
 
 function element(tag, text, className) {
@@ -78,7 +81,20 @@ function advance(step, values = {}) {
 }
 
 byId('restart').onclick = () => {
-  if (!window.confirm('現在の航海の記録と進捗がすべて削除されます。削除したデータは元に戻せません。新しく始めますか？')) return;
+  const departed = Boolean(voyage?.departedOn);
+  byId('restart-title').textContent = departed
+    ? '現在の航海を終了して、新しく始めますか？'
+    : '現在の旅の準備をやり直しますか？';
+  byId('restart-warning').textContent = departed
+    ? 'これまでの航海日誌や目的地、航路会議など、現在の旅の記録がすべて削除されます。現在のバージョンでは、宝箱への保存やバックアップ・復元はできません。削除した記録は元に戻せません。'
+    : 'これまでに入力した島の願いや目的地など、旅の準備の記録が削除されます。削除した記録は元に戻せません。';
+  restartCancel.textContent = departed ? '航海を続ける' : '準備を続ける';
+  restartDialog.showModal();
+};
+
+restartCancel.onclick = () => restartDialog.close();
+byId('restart-confirm').onclick = () => {
+  restartDialog.close();
   try {
     voyage = restartVoyage(localStorage);
   } catch {
@@ -133,7 +149,8 @@ function preparation() {
   page('旅の準備を始める前に');
   app.append(
     element('p', '初日は、航海の目的地を決めるために1時間ほどかかります。時間は目安です。ご自分のペースで進めてください。'),
-    element('p', 'よければ、お気に入りの飲み物を用意して、ゆっくり旅の準備を楽しみましょう。')
+    element('p', 'よければ、お気に入りの飲み物を用意して、ゆっくり旅の準備を楽しみましょう。'),
+    element('p', storageRiskMessage, 'panel')
   );
   actions(button('六つの島を巡る', () => advance('islands')),
     button('戻る', () => advance('intro'), 'secondary'));
@@ -434,7 +451,7 @@ function ship() {
 
 function settings() {
   page('設定');
-  app.append(element('p', '記録はこのブラウザに保存されます。ブラウザのデータを削除すると、航海の記録が失われることがあります。'));
+  app.append(element('p', storageRiskMessage, 'panel'));
   actions(button('データのアウトプット（準備中）', null, 'secondary'),
     button('データのインプット（準備中）', null, 'secondary'));
 }
