@@ -1,0 +1,590 @@
+import { islands, rules, fairyName } from './content.js';
+import { dateForDay, localDate, voyageDay, journalAvailable, readVoyage, updateVoyage, withJournal, lastJournalDay } from './model.js';
+import { buildPrompt } from './prompt-builder.js';
+import { routeFormats } from './prompts.js';
+import { celebrate } from './celebration.js';
+
+const byId = id => document.getElementById(id);
+const app = byId('app');
+const home = byId('home');
+const dialog = byId('prompt');
+const promptText = byId('promptText');
+const notice = byId('notice');
+let voyage;
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function button(text, action, style = '') {
+  const node = element('button', text, style);
+  node.type = 'button';
+  node.disabled = !action;
+  if (action) node.addEventListener('click', action);
+  return node;
+}
+
+function field(label, value = '', { single = false, placeholder = '' } = {}) {
+  const wrapper = element('label', label);
+  const input = element(single ? 'input' : 'textarea');
+  input.value = value;
+  input.placeholder = placeholder;
+  wrapper.append(input);
+  return { wrapper, input, value: () => input.value.trim() };
+}
+
+function actions(...buttons) {
+  const row = element('div', undefined, 'actions');
+  row.append(...buttons);
+  app.append(row);
+}
+
+function page(title, subtitle, style = '') {
+  app.className = style;
+  const heading = element('h1', title);
+  heading.tabIndex = -1;
+  app.replaceChildren(heading);
+  if (subtitle) app.append(element('p', subtitle, 'center'));
+  home.hidden = voyage?.step !== 'map';
+  home.onclick = ship;
+  heading.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+  notice.textContent = '';
+}
+
+function save(update, next) {
+  try {
+    voyage = updateVoyage(localStorage, update);
+  } catch {
+    notice.textContent = '保存できませんでした。ブラウザの保存設定や空き容量を確認してください。';
+    return false;
+  }
+  next?.();
+  notice.textContent = '保存しました。別のブラウザには保存されません。';
+  return true;
+}
+
+function patch(values, next) {
+  return save(current => ({ ...current, ...values }), next);
+}
+
+function advance(step, values = {}) {
+  patch({ ...values, step }, resume);
+}
+
+function requireFields(...fields) {
+  const empty = fields.find(field => !field.value());
+  if (!empty) return true;
+  notice.textContent = '入力してから進んでください。';
+  empty.input.focus();
+  return false;
+}
+
+function promptButton(label, id, options = () => ({}), title = '相棒への相談案') {
+  return button(label, () => {
+    dialog.querySelector('h2').textContent = title;
+    promptText.value = buildPrompt(id, voyage, options());
+    byId('copy-status').textContent = '';
+    dialog.showModal();
+  }, 'consult');
+}
+
+function illustration(id, options, label = 'イラスト用プロンプト') {
+  return promptButton(label, id, options, 'イラスト用プロンプト');
+}
+
+byId('close').onclick = () => dialog.close();
+byId('copy').onclick = async () => {
+  const status = byId('copy-status');
+  try {
+    await navigator.clipboard.writeText(promptText.value);
+    status.textContent = 'コピーしました。';
+  } catch {
+    promptText.focus();
+    promptText.select();
+    promptText.setSelectionRange(0, promptText.value.length);
+    status.textContent = '本文を選択しました。端末のコピー操作でコピーしてください。';
+  }
+};
+function intro() {
+  page('Quête de 100 jours', '100日間の航海');
+  app.append(element('p', '始まりを祝う。\n途中を楽しむ。\n到着を祝う。\n旅を宝物にする。', 'panel center'),
+    element('p', '初日は、目的地を決めるために1時間ほどかかります。よければお気に入りの飲み物を用意して、ゆっくり旅の準備を楽しみましょう。'));
+  actions(button('旅の準備を始める', () => advance('islands')));
+  app.append(promptButton('相棒に相談', 'P01'));
+}
+
+function tiles(items) {
+  const grid = element('div', undefined, 'grid');
+  for (const [name, icon, open] of items) {
+    const tile = button(name, open, 'tile');
+    const decoration = element('span', icon);
+    decoration.setAttribute('aria-hidden', 'true');
+    tile.prepend(decoration);
+    grid.append(tile);
+  }
+  app.append(grid);
+}
+
+function islandList() {
+  page('六つの島を巡る');
+  app.append(element('p', '100日後、どんな世界にいたいですか？\n六つの島を、心向くまま巡ってみましょう。\nすべての島を訪れなくても、大丈夫。', 'multiline'));
+  tiles(islands.map(([name, icon], index) => [name, icon, () => islandPage(index)]));
+  actions(button('今の私へ', () => advance('present')));
+}
+
+function islandPage(index) {
+  const [name, , question, hint] = islands[index];
+  page(name, question);
+  const note = field('100日後のあなた', voyage.islands[index], { placeholder: '思い浮かんだことを、自由に書いてみましょう。' });
+  app.append(element('p', hint, 'muted'), note.wrapper);
+  actions(button('保存して島の一覧へ', () => save(current => ({
+    ...current, islands: { ...current.islands, [index]: note.value() }
+  }), islandList)), button('戻る', islandList, 'secondary'));
+  app.append(promptButton('相棒に相談', 'P02', () => ({ island: index })));
+}
+
+function presentPage() {
+  page('今の私', '今は、どんな私だと思っている？');
+  const present = field('今の私（必須）', voyage.present);
+  app.append(present.wrapper);
+  actions(button('目的地を考える', () => {
+    if (requireFields(present)) advance('destination', { present: present.value() });
+  }), button('六つの島へ戻る', () => advance('islands'), 'secondary'));
+  app.append(promptButton('相棒に相談', 'P03'));
+}
+
+function disclosure(title, ...children) {
+  const details = element('details');
+  details.append(element('summary', title), ...children);
+  return details;
+}
+
+function destinationPage() {
+  page('私が目指す島', '巡った島を見渡してみましょう。');
+  const records = disclosure('六つの島の記録', ...islands.map(([name], index) => {
+    const detail = disclosure(name, element('p', voyage.islands[index] || '未記入', 'multiline'));
+    detail.open = true;
+    return detail;
+  }));
+  records.open = true;
+  const saved = voyage.destination ?? {};
+  const future = field('100日後の未来／どんな自分で、どんなことを実現していますか？', saved.future,
+    { placeholder: '島で見つけた願いを組み合わせても、全く新しいことでも。' });
+  const why = field('なぜ、その未来を目指したいのですか？', saved.why, { placeholder: 'あなたにとって大切な理由。' });
+  const name = field('目的地となる島に、名前をつけましょう。', saved.name, { single: true, placeholder: '島の名前' });
+  const tagline = field('旅のキャッチコピー（任意）', saved.tagline, { single: true, placeholder: '今回の旅を、ひとことで。' });
+  app.append(records, element('p', '今、どの島が気になっていますか？\n100日後、どんな自分でいたいですか？\n願いを組み合わせたり、引き算したり、新しい願いを加えたり。\nあなただけの目的地を見つけてみましょう。', 'multiline'),
+    future.wrapper, why.wrapper, name.wrapper, tagline.wrapper);
+  actions(button('目的地を決める', () => {
+    if (requireFields(future, name)) {
+      advance('names', { destination: { future: future.value(), why: why.value(), name: name.value(), tagline: tagline.value() },
+        names: voyage.names ?? { adventurer: '', fairy: fairyName() } });
+    }
+  }), button('今の私へ戻る', () => advance('present'), 'secondary'));
+  app.append(promptButton('相棒に相談', 'P04'));
+}
+
+function namesPage() {
+  page('妖精への招待状', '旅をともにする、小さな相棒を迎えましょう。');
+  const adventurer = field('冒険者の名前', voyage.names.adventurer, { single: true });
+  const fairy = field('妖精の名前', voyage.names.fairy, { single: true });
+  const names = () => ({ adventurer: adventurer.value(), fairy: fairy.value() });
+  app.append(adventurer.wrapper, fairy.wrapper, button('おまかせ', () => {
+    fairy.input.value = fairyName(fairy.value());
+  }, 'secondary'), element('p', '招待状を外部AIに渡せます。AIを使うかどうかは自由です。'));
+  actions(button('未来への招待状へ', () => {
+    if (requireFields(adventurer, fairy)) advance('toast', { names: names() });
+  }), button('目的地へ戻る', () => advance('destination'), 'secondary'));
+  app.append(promptButton('招待状を表示', 'fairy', () => ({ names: names() }), '妖精への招待状'));
+}
+
+function toast() {
+  page('未来への招待状', 'Invitation au voyage');
+  app.append(destinationCard(), element('h2', '願いが叶った未来の私'),
+    element('p', voyage.destination.future, 'panel'),
+    element('p', '未来の自分に「おめでとう！」と声をかけましょう。よければ、お気に入りの飲み物で乾杯。'));
+  actions(button('おめでとう！', () => celebrate(byId('celebrate')), 'gold'),
+    button('航海の7つのルールへ', () => advance('rules')));
+  app.append(element('h2', '未来の風景を描いてみよう。'),
+    element('p', 'あなたが目指す島には、どんな風景が広がっているのでしょう。\n絵を描いたり、好きな写真を集めたり、相棒にイラストを描いてもらったり。\n上手に描く必要はありません。\nまだ見ぬ世界を、少しだけ鮮やかに思い描いてみませんか？', 'multiline'),
+    illustration('P05', undefined, 'イラスト用プロンプトをコピー'),
+    element('p', '絵を描くことも、自由な選択です。', 'muted'));
+}
+
+function ruleList(editable = false) {
+  const list = element('section');
+  let restoreEditor;
+  (voyage.rules ?? rules).forEach(([title, description], index) => {
+    const card = element('section', undefined, 'rule');
+    const heading = element('h3', (index + 1) + ' · ' + title + (editable && !index ? ' 🔒' : ''));
+    const contents = [heading];
+    if (description) contents.push(element('p', description, 'multiline'));
+    if (editable && index) {
+      contents.push(button('✎ 編集', () => {
+        restoreEditor?.();
+        const rule = field('ルール（必須）', title, { single: true });
+        const detail = field('説明（任意）', description);
+        const cancel = () => {
+          card.replaceChildren(...contents);
+          restoreEditor = undefined;
+        };
+        restoreEditor = cancel;
+        card.replaceChildren(heading, rule.wrapper, detail.wrapper,
+          button('反映する', () => {
+            if (!requireFields(rule)) return;
+            save(current => ({
+              ...current,
+              rules: (current.rules ?? rules).map((item, i) => i === index ? [rule.value(), detail.value()] : item)
+            }), rulesPage);
+          }),
+          button('キャンセル', cancel, 'secondary'));
+        rule.input.focus();
+      }, 'secondary'));
+    }
+    card.append(...contents);
+    list.append(card);
+  });
+  return list;
+}
+
+function rulesPage() {
+  page('航海の7つのルール', 'Les sept règles de navigation');
+  const today = localDate();
+  app.append(element('p', 'あなたらしい旅のために、七つの約束を。\n最初の約束を除いて、自由に書き換えられます。', 'multiline'),
+    element('p', '出港予定日 ' + today + ' ／ DAY 100 ' + dateForDay(today, 100)), ruleList(true));
+  actions(button('航海の誓いへ', () => advance('oath')));
+}
+
+function oath() {
+  page('航海の誓い', 'Le serment du voyage');
+  app.append(element('p', '七つの約束を胸に、私だけの旅へ。', 'center'),
+    element('p', voyage.names.adventurer + ' と ' + voyage.names.fairy + '\n出港日 ' + localDate(), 'panel center'));
+  actions(button('出港', () => {
+    let started = false;
+    save(current => {
+      if (current.departedOn) return current;
+      started = true;
+      return { ...current, rules: current.rules ?? rules, departedOn: localDate(), step: 'departed' };
+    }, () => {
+      resume();
+      if (started) celebrate(byId('celebrate'));
+    });
+  }, 'gold'), button('ルールへ戻る', () => advance('rules'), 'secondary'));
+}
+
+function departed() {
+  page('Bon voyage !', 'DAY 1 / 100');
+  app.append(element('p', 'まだ見ぬ世界へ、あなただけの航海を。', 'center'));
+  actions(button('第1回の航路会議へ', () => advance('council')));
+}
+
+function destinationCard(editable = false, showDetails = false) {
+  const destination = voyage.destination;
+  const card = element('section', undefined, 'panel');
+  const taglineText = element('p', destination.tagline);
+  taglineText.hidden = !destination.tagline;
+  card.append(element('small', 'MY DESTINATION'), element('h2', destination.name), taglineText);
+  if (editable) {
+    const tagline = field('旅のキャッチコピー（任意）', destination.tagline, { single: true });
+    const editor = element('div');
+    editor.hidden = true;
+    const edit = button('✎ キャッチコピーを編集', () => {
+      editor.hidden = false;
+      edit.hidden = true;
+      tagline.input.focus();
+    }, 'secondary');
+    function closeEditor() {
+      editor.hidden = true;
+      edit.hidden = false;
+    }
+    editor.append(tagline.wrapper, button('キャッチコピーを保存', () => save(current => ({
+      ...current, destination: { ...current.destination, tagline: tagline.value() }
+    }), () => {
+      taglineText.textContent = voyage.destination.tagline;
+      taglineText.hidden = !voyage.destination.tagline;
+      closeEditor();
+    })), button('キャンセル', () => {
+      tagline.input.value = voyage.destination.tagline;
+      closeEditor();
+    }, 'secondary'));
+    card.append(edit, editor);
+  }
+  if (showDetails) {
+    card.append(disclosure('目的地の記録', element('p', destination.future), element('p', destination.why)));
+  }
+  return card;
+}
+
+function threeFields(prefix, values, placeholder) {
+  return Array.from({ length: 3 }, (_, index) =>
+    field(prefix + ' 0' + (index + 1), values?.[index], { placeholder }));
+}
+
+function council() {
+  page('✧ 航路会議', 'Le conseil de navigation');
+  app.append(element('p', '01 / 14　 DAY 2 – 8', 'council-number center'), destinationCard(true),
+    element('h2', '最初の一週間'),
+    element('p', 'さあ、明日から新しい旅の日々が始まります。\nこの一週間、何を大切にして過ごしたいですか？\n心がけたいこと、やってみたいこと、楽しみにしていること。\n小さなことでも大丈夫。自由に選んでみましょう。', 'multiline'));
+  const fields = threeFields('NEXT QUEST', voyage.week?.quests, '大切にしたいこと・やりたいこと');
+  const quests = () => fields.map(field => field.value());
+  app.append(...fields.map(field => field.wrapper), element('p', 'すべて埋めなくても、大丈夫。', 'muted'),
+    element('p', '遠くの島を目指しながら、\nまずは目の前の一週間を。', 'center multiline'));
+  actions(button('航路を決める', () => {
+    if (voyage.step === 'map') patch({ week: { ...voyage.week, quests: quests() } }, map);
+    else advance('goodnight', { week: { quests: quests() } });
+  }));
+  app.append(promptButton('✒ ' + voyage.names.fairy + 'に相談', 'week'),
+    element('h2', 'この一週間の航路を描く'), element('p', 'あなたの暮らしに、旅の風景を添えてみませんか？'));
+  actions(...Object.keys(routeFormats).map(format =>
+    illustration('P08', () => ({ week: quests(), format }), format)));
+}
+
+function goodnight() {
+  page('QUÊTE DE 100 JOURS', 'Bonne nuit.', 'nightpage');
+  const scene = element('div', undefined, 'night-scene');
+  scene.setAttribute('aria-hidden', 'true');
+  scene.append(element('span', '✦　·　✧'), element('span', '⛵'), element('span', '✧　🏮　✦'));
+  app.append(scene, element('p', 'DAY 1 / 100', 'center'),
+    element('p', '今日は、新しい旅が始まった日。\n目的の島を見つけ、小さな相棒を迎え、あなたは新しい海へと漕ぎ出しました。\n明日から、どんな風景に出会えるでしょう。\nまた明日、船の上で。', 'center multiline'),
+    element('p', voyage.names.adventurer + 'と' + voyage.names.fairy + 'の100日間の旅', 'center'));
+  actions(button('おやすみなさい', () => advance('map'), 'night'));
+}
+
+function map() {
+  page('海図');
+  const today = localDate();
+  const currentDay = voyageDay(voyage.departedOn, today);
+  app.append(destinationCard(true, true), element('p', 'DAY ' + currentDay + ' / 100', 'day-count center'));
+  if (currentDay === 1) app.append(element('p', '朝と夜の日誌は、翌日の DAY 2 から開けます。', 'center'));
+  actions(button('朝の航海日誌', currentDay > 1 ? () => openMorning(Math.min(currentDay, lastJournalDay)) : null, 'accent'),
+    button('夜の航海日誌', currentDay > 1 ? () => journal('evening', Math.min(currentDay, lastJournalDay)) : null, 'night'));
+  for (let week = 1; week <= 14; week++) {
+    const first = 2 + (week - 1) * 7;
+    const grid = element('div', undefined, 'days');
+    const councilLabel = week === 1 ? '航路会議 ✓' : '航路会議・準備中';
+    grid.append(button(councilLabel, week === 1 ? council : null, week === 1 ? 'saved' : ''));
+    for (let day = first; day < first + 7; day++) {
+      const available = journalAvailable(voyage.departedOn, day, today);
+      const date = dateForDay(voyage.departedOn, day);
+      const record = voyage.journals[date];
+      const saved = record?.morning || record?.evening || record?.gift;
+      const cell = button('DAY ' + day + (saved ? ' ✓' : ''), available ? () => journalEntry(day) : null);
+      if (saved) cell.classList.add('saved');
+      if (day === currentDay) {
+        cell.classList.add('current');
+        cell.setAttribute('aria-current', 'date');
+      }
+      grid.append(cell);
+    }
+    const group = disclosure('第' + week + '週　DAY ' + first + '–' + (first + 6), grid);
+    if (week < 14) group.append(element('p', '次の航路会議へ（準備中）', 'muted'));
+    if ([4, 7, 11].includes(week)) group.append(element('p', '⚓ 寄港地（準備中）', 'muted'));
+    group.open = week === Math.max(1, Math.ceil((Math.min(currentDay, 99) - 1) / 7));
+    app.append(group);
+  }
+}
+
+function ship() {
+  page('My Ship／私の船', 'あなたと' + voyage.names.fairy + 'の、小さな船。');
+  const day = Math.min(voyageDay(voyage.departedOn), lastJournalDay);
+  tiles([
+    ['航海日誌', '✎', () => journalEntry(day)],
+    ['7つのルール', '◇', () => {
+      page('航海の7つのルール');
+      app.append(ruleList());
+    }],
+    ['海図', '✧', map],
+    [voyage.names.fairy + 'の居場所', '✦', () => {
+      page(voyage.names.fairy + 'の居場所');
+      app.append(promptButton('招待状を表示', 'fairy', undefined, '妖精への招待状'));
+    }],
+    ['宝箱（準備中）', '▣', null],
+    ['設定', '⚙', settings]
+  ]);
+}
+
+function settings() {
+  page('設定');
+  app.append(element('p', '記録はこのブラウザに保存されます。ブラウザのデータを削除すると、航海の記録が失われることがあります。'));
+  actions(button('データのアウトプット（準備中）', null, 'secondary'),
+    button('データのインプット（準備中）', null, 'secondary'));
+}
+
+function journalEntry(day) {
+  page('航海日誌', 'DAY ' + day + ' / 100');
+  const available = journalAvailable(voyage.departedOn, day);
+  if (!available) app.append(element('p', '朝と夜の日誌は、翌日の DAY 2 から開けます。', 'center'));
+  actions(button('朝の航海日誌', available ? () => openMorning(day) : null, 'accent'),
+    button('夜の航海日誌', available ? () => journal('evening', day) : null, 'night'),
+    button('海図へ', map, 'secondary'));
+}
+
+function openMorning(day) {
+  if (!journalAvailable(voyage.departedOn, day)) return;
+  const date = dateForDay(voyage.departedOn, day);
+  if (voyage.journals[date]?.morningRulesSeen) {
+    journal('morning', day);
+    return;
+  }
+  page('航海の7つのルール', 'DAY ' + day + ' / 100');
+  app.append(ruleList());
+  actions(button('朝の航海日誌へ', () => {
+    // The rules screen is also usable if browser storage is temporarily unavailable.
+    if (!save(current => withJournal(current, date, 'morningRulesSeen', true), () => journal('morning', day))) {
+      journal('morning', day);
+      notice.textContent = 'ルールの確認を保存できませんでした。日誌の保存時にもう一度お試しください。';
+    }
+  }, 'accent'), button('海図へ戻る', map, 'secondary'));
+}
+
+function score(label, initial) {
+  let value = initial ?? null;
+  const group = element('fieldset');
+  const grid = element('div', undefined, 'score');
+  const buttons = Array.from({ length: 10 }, (_, i) => button(String(i + 1), () => {
+    value = value === i + 1 ? null : i + 1;
+    refresh();
+  }));
+  function refresh() {
+    buttons.forEach((item, index) => item.setAttribute('aria-pressed', String(index + 1 === value)));
+  }
+  refresh();
+  grid.append(...buttons);
+  group.append(element('legend', label), element('div', '低い', 'muted'), grid, element('div', '高い', 'muted right'));
+  return { group, value: () => value };
+}
+
+function journal(kind, day) {
+  if (!journalAvailable(voyage.departedOn, day)) return;
+  const morning = kind === 'morning';
+  const date = dateForDay(voyage.departedOn, day);
+  const record = voyage.journals[date] ?? {};
+  page(morning ? 'Bonjour.' : 'Bonsoir.', morning ? '今日も、新しい海へ。' : '今日の航路を、そっと綴る。', morning ? 'morningpage' : 'nightpage');
+
+  const dateLabel = element('label', '日誌の日付');
+  const select = element('select');
+  for (let d = 2; journalAvailable(voyage.departedOn, d); d++) {
+    const option = element('option', dateForDay(voyage.departedOn, d) + '　DAY ' + d + ' / 100');
+    option.value = d;
+    select.append(option);
+  }
+  select.value = day;
+  dateLabel.append(select);
+  app.append(dateLabel);
+  const body = morning ? morningForm(record) : eveningForm(record);
+  let savedBody = JSON.stringify(body.values());
+  let gift;
+  let savedGift = record.gift ?? '';
+  function move(next) {
+    const dirty = savedBody !== JSON.stringify(body.values()) || (gift && savedGift !== gift.value());
+    if (!dirty || window.confirm('保存していない入力を破棄して移動しますか？')) {
+      next();
+    } else {
+      select.value = day;
+    }
+  }
+  select.onchange = () => move(() => morning ? openMorning(Number(select.value)) : journal(kind, Number(select.value)));
+  // Route the header button through the same unsaved-input check as the date selector.
+  home.onclick = () => move(ship);
+  actions(button('日誌を保存する', () => {
+    const values = body.values();
+    save(current => {
+      const updated = withJournal(current, date, kind, values);
+      return morning ? withJournal(updated, date, 'morningRulesSeen', true) : updated;
+    }, () => {
+      savedBody = JSON.stringify(values);
+    });
+  }, morning ? 'accent' : 'night'), button('海図へ', () => move(map), 'secondary'));
+  app.append(illustration(morning ? 'P06' : 'P07', () => ({ day, [kind]: body.values() })));
+  if (!morning) {
+    const card = element('section', undefined, 'gift');
+    gift = field('相棒からもらった言葉（任意）', savedGift, { placeholder: 'またいつか、読み返したい言葉をここに。' });
+    card.append(element('h2', '相棒からの贈り物'),
+      element('p', '今日、' + voyage.names.fairy + 'からもらった心に残る言葉は？'),
+      gift.wrapper, button('贈り物を保存する', () => {
+        const value = gift.value();
+        save(current => withJournal(current, date, 'gift', value), () => { savedGift = value; });
+      }));
+    app.append(card);
+  }
+}
+
+function morningForm(record) {
+  const saved = record.morning ?? {};
+  const body = score('体の調子', saved.body);
+  const mind = score('心の調子', saved.mind);
+  const present = field('今の私', saved.present);
+  const wish = field('夜、どんな気持ちになっていたい？', saved.wish);
+  const quests = threeFields('クエスト', saved.quests, '今日やること・やりたいこと');
+  const priority = field('今日の私が大切にすること', saved.priority);
+  app.append(body.group, mind.group, present.wrapper, wish.wrapper, ...quests.map(field => field.wrapper), priority.wrapper);
+  return { values: () => ({
+    body: body.value(), mind: mind.value(), present: present.value(), wish: wish.value(),
+    quests: quests.map(field => field.value()), priority: priority.value()
+  }) };
+}
+
+function eveningForm(record) {
+  const saved = record.evening ?? {};
+  const body = score('夜の体の調子', saved.body);
+  const mind = score('夜の心の調子', saved.mind);
+  const notes = field('今日のクエストについて、ひとこと。', saved.notes, {
+    placeholder: 'できたこと、途中のこと、予定を変えた理由など。自由に書いてみましょう。'
+  });
+  const treasure = field('今日の小さな宝物', saved.treasure);
+  const memory = field('覚えておきたいこと', saved.memory);
+  const title = field('今日のタイトル', saved.title, { single: true });
+  const progress = element('progress');
+  const count = element('p', '', 'muted');
+  const quests = record.morning?.quests ?? [];
+  const checks = quests.map((quest, index) => {
+    if (!quest) return null;
+    const label = element('label', undefined, 'check');
+    const input = element('input');
+    input.type = 'checkbox';
+    input.checked = saved.checked?.[index] === quest;
+    input.onchange = refreshProgress;
+    label.append(input, document.createTextNode(quest));
+    return { label, input };
+  });
+  function refreshProgress() {
+    const total = checks.filter(Boolean).length;
+    const done = checks.filter(check => check?.input.checked).length;
+    progress.max = total || 1;
+    progress.value = done;
+    count.textContent = done + ' / ' + total;
+  }
+  refreshProgress();
+  progress.setAttribute('aria-label', 'クエストの取り組み状況');
+  app.append(element('h2', '今朝、思い描いたこと'), element('p', record.morning?.wish || '未記入', 'panel'),
+    body.group, mind.group, element('h2', '今日のクエスト'),
+    element('p', '朝、決めたことはどうだった？\n少しでも取り組めたら、チェックしよう。', 'multiline'),
+    ...checks.filter(Boolean).map(check => check.label), progress, count, notes.wrapper, element('p', '書きたいことがあれば。', 'muted'),
+    treasure.wrapper, memory.wrapper, title.wrapper);
+  return { values: () => ({
+    body: body.value(), mind: mind.value(),
+    checked: quests.map((quest, index) => checks[index]?.input.checked ? quest : ''),
+    notes: notes.value(), treasure: treasure.value(), memory: memory.value(), title: title.value()
+  }) };
+}
+
+const screens = {
+  intro, islands: islandList, present: presentPage, destination: destinationPage,
+  names: namesPage, toast, rules: rulesPage, oath, departed, council, goodnight, map
+};
+
+function resume() {
+  (screens[voyage.step] ?? (voyage.departedOn ? map : intro))();
+}
+
+try {
+  voyage = readVoyage(localStorage);
+  resume();
+} catch {
+  page('航海を読み込めませんでした');
+  app.append(element('p', 'ブラウザの保存設定を確認してから、ページを再読み込みしてください。'));
+}
