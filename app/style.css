@@ -19,3 +19,6 @@ select:focus-visible, summary:focus-visible { outline: 3px solid var(--blue); ou
 @media (max-width: 760px) {
   main textarea, main input:not([type=checkbox]), dialog textarea { font-size: 16px; }
 }
+
+header { flex-wrap: wrap; gap: 8px 12px; }
+.header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
