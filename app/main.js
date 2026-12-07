@@ -55,7 +55,7 @@ function page(title, subtitle, style = '') {
   notice.textContent = '';
 }
 
-function save(update, next) {
+function save(update, next, { showConfirmation = false } = {}) {
   try {
     voyage = updateVoyage(localStorage, update);
   } catch {
@@ -63,7 +63,9 @@ function save(update, next) {
     return false;
   }
   next?.();
-  notice.textContent = '保存しました。別のブラウザには保存されません。';
+  if (showConfirmation) {
+    notice.textContent = '保存しました。別のブラウザには保存されません。';
+  }
   return true;
 }
 
@@ -111,10 +113,19 @@ byId('copy').onclick = async () => {
 };
 function intro() {
   page('Quête de 100 jours', '100日間の航海');
-  app.append(element('p', '始まりを祝う。\n途中を楽しむ。\n到着を祝う。\n旅を宝物にする。', 'panel center'),
-    element('p', '初日は、目的地を決めるために1時間ほどかかります。よければお気に入りの飲み物を用意して、ゆっくり旅の準備を楽しみましょう。'));
-  actions(button('旅の準備を始める', () => advance('islands')));
+  app.append(element('p', '始まりを祝う。\n途中を楽しむ。\n到着を祝う。\n旅を宝物にする。', 'panel center'));
+  actions(button('旅の準備を始める', () => advance('preparation')));
   app.append(promptButton('相棒に相談', 'P01'));
+}
+
+function preparation() {
+  page('旅の準備を始める前に');
+  app.append(
+    element('p', '初日は、航海の目的地を決めるために1時間ほどかかります。時間は目安です。ご自分のペースで進めてください。'),
+    element('p', 'よければ、お気に入りの飲み物を用意して、ゆっくり旅の準備を楽しみましょう。')
+  );
+  actions(button('六つの島を巡る', () => advance('islands')),
+    button('戻る', () => advance('intro'), 'secondary'));
 }
 
 function tiles(items) {
@@ -143,7 +154,7 @@ function islandPage(index) {
   app.append(element('p', hint, 'muted'), note.wrapper);
   actions(button('保存して島の一覧へ', () => save(current => ({
     ...current, islands: { ...current.islands, [index]: note.value() }
-  }), islandList)), button('戻る', islandList, 'secondary'));
+  }), islandList, { showConfirmation: true })), button('戻る', islandList, 'secondary'));
   app.append(promptButton('相棒に相談', 'P02', () => ({ island: index })));
 }
 
@@ -307,7 +318,7 @@ function destinationCard(editable = false, showDetails = false) {
       taglineText.textContent = voyage.destination.tagline;
       taglineText.hidden = !voyage.destination.tagline;
       closeEditor();
-    })), button('キャンセル', () => {
+    }, { showConfirmation: true })), button('キャンセル', () => {
       tagline.input.value = voyage.destination.tagline;
       closeEditor();
     }, 'secondary'));
@@ -497,7 +508,7 @@ function journal(kind, day) {
       return morning ? withJournal(updated, date, 'morningRulesSeen', true) : updated;
     }, () => {
       savedBody = JSON.stringify(values);
-    });
+    }, { showConfirmation: true });
   }, morning ? 'accent' : 'night'), button('海図へ', () => move(map), 'secondary'));
   app.append(illustration(morning ? 'P06' : 'P07', () => ({ day, [kind]: body.values() })));
   if (!morning) {
@@ -507,7 +518,9 @@ function journal(kind, day) {
       element('p', '今日、' + voyage.names.fairy + 'からもらった心に残る言葉は？'),
       gift.wrapper, button('贈り物を保存する', () => {
         const value = gift.value();
-        save(current => withJournal(current, date, 'gift', value), () => { savedGift = value; });
+        save(current => withJournal(current, date, 'gift', value), () => { savedGift = value; }, {
+          showConfirmation: true
+        });
       }));
     app.append(card);
   }
@@ -573,7 +586,7 @@ function eveningForm(record) {
 }
 
 const screens = {
-  intro, islands: islandList, present: presentPage, destination: destinationPage,
+  intro, preparation, islands: islandList, present: presentPage, destination: destinationPage,
   names: namesPage, toast, rules: rulesPage, oath, departed, council, goodnight, map
 };
 
