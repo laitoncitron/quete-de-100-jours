@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dateForDay, journalAvailable, localDate, readVoyage, updateVoyage, voyageDay, withJournal } from '../app/model.js';
+import { dateForDay, journalAvailable, localDate, readVoyage, restartVoyage, storageKey, updateVoyage, voyageDay, withJournal } from '../app/model.js';
 import { buildPrompt } from '../app/prompt-builder.js';
 import { routeFormats } from '../app/prompts.js';
 
@@ -41,6 +41,36 @@ test('朝・夜・贈り物の更新と再読込は、他の日付や将来の�
   assert.throws(() => updateVoyage(fail, value => withJournal(value, day2, 'gift', '失敗')), /QuotaExceeded/);
   assert.deepEqual(readVoyage(storage), persisted);
   assert.throws(() => readVoyage({ getItem: () => '{"version":2}' }), /Unsupported/);
+});
+
+test('新しい航海は現在の航海だけを初期化し、再読み込み後も案内から再開する', () => {
+  const records = new Map([['other-app', '保持'], ['treasure', '保持']]);
+  const storage = {
+    getItem: key => records.get(key) ?? null,
+    setItem: (key, value) => records.set(key, value)
+  };
+  const original = updateVoyage(storage, value => ({
+    ...value,
+    step: 'map',
+    departedOn: '2026-12-07',
+    islands: { 0: '海辺' },
+    journals: { '2026-12-08': { gift: '記録' } }
+  }));
+  const blocked = { ...storage, setItem: () => { throw new Error('保存不可'); } };
+  assert.throws(() => restartVoyage(blocked), /保存不可/);
+  assert.deepEqual(readVoyage(storage), original);
+
+  const fresh = { version: 1, step: 'preparation', islands: {}, journals: {} };
+  assert.deepEqual(restartVoyage(storage), fresh);
+  assert.deepEqual(readVoyage(storage), fresh);
+  assert.deepEqual(records, new Map([
+    ['other-app', '保持'],
+    ['treasure', '保持'],
+    [storageKey, JSON.stringify(fresh)]
+  ]));
+
+  updateVoyage(storage, value => ({ ...value, step: 'islands', islands: { 0: '新しい記録' } }));
+  assert.deepEqual(readVoyage(storage), { ...fresh, step: 'islands', islands: { 0: '新しい記録' } });
 });
 
 test('登録済みプロンプトに対応する記録と形式を差し込む', () => {
