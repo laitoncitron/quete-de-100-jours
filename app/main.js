@@ -1,5 +1,5 @@
 import { islands, rules, fairyName } from './content.js';
-import { dateForDay, localDate, voyageDay, journalAvailable, readVoyage, updateVoyage, withJournal, lastJournalDay } from './model.js';
+import { dateForDay, localDate, voyageDay, journalAvailable, readVoyage, restartVoyage, updateVoyage, withJournal, lastJournalDay } from './model.js';
 import { buildPrompt } from './prompt-builder.js';
 import { routeFormats } from './prompts.js';
 import { celebrate } from './celebration.js';
@@ -76,6 +76,17 @@ function patch(values, next) {
 function advance(step, values = {}) {
   patch({ ...values, step }, resume);
 }
+
+byId('restart').onclick = () => {
+  if (!window.confirm('現在の航海の記録と進捗がすべて削除されます。削除したデータは元に戻せません。新しく始めますか？')) return;
+  try {
+    voyage = restartVoyage(localStorage);
+  } catch {
+    notice.textContent = '航海を初期化できませんでした。ブラウザの保存設定を確認してください。';
+    return;
+  }
+  resume();
+};
 
 function requireFields(...fields) {
   const empty = fields.find(field => !field.value());
