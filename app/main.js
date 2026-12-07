@@ -14,6 +14,8 @@ const restartDialog = byId('restart-dialog');
 const restartCancel = byId('restart-cancel');
 const storageRiskMessage = '航海の記録は、今お使いのブラウザに保存されます。別の端末やブラウザには引き継がれません。ブラウザのデータを削除すると、航海の記録が失われることがあります。バックアップ・復元機能は、現在準備中です。大切な記録は、別の場所にも残しておくことをおすすめします。';
 let voyage;
+let refreshMapDate;
+let mapDateTimer;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -46,6 +48,8 @@ function actions(...buttons) {
 }
 
 function page(title, subtitle, style = '') {
+  refreshMapDate = undefined;
+  clearTimeout(mapDateTimer);
   app.className = style;
   const heading = element('h1', title);
   heading.tabIndex = -1;
@@ -400,43 +404,70 @@ function goodnight() {
 
 function map() {
   page('海図');
-  const today = localDate();
-  const currentDay = voyageDay(voyage.departedOn, today);
-  app.append(destinationCard(true, true), element('p', 'DAY ' + currentDay + ' / 100', 'day-count center'));
-  if (currentDay === 1) app.append(element('p', '朝と夜の日誌は、翌日の DAY 2 から開けます。', 'center'));
-  actions(button('朝の航海日誌', currentDay > 1 ? () => openMorning(Math.min(currentDay, lastJournalDay)) : null, 'accent'),
-    button('夜の航海日誌', currentDay > 1 ? () => journal('evening', Math.min(currentDay, lastJournalDay)) : null, 'night'));
+  const dayCount = element('p', '', 'day-count center');
+  const lockedMessage = element('p', '朝と夜の日誌は、翌日の DAY 2 から開けます。', 'center');
+  app.append(destinationCard(true, true), dayCount, lockedMessage);
+
+  const journalDay = () => Math.min(voyageDay(voyage.departedOn), lastJournalDay);
+  const morning = button('朝の航海日誌', () => openMorning(journalDay()), 'accent');
+  const evening = button('夜の航海日誌', () => journal('evening', journalDay()), 'night');
+  actions(morning, evening);
+
+  const cells = [];
+  const weeks = [];
   for (let week = 1; week <= 14; week++) {
     const first = 2 + (week - 1) * 7;
     const grid = element('div', undefined, 'days');
     const councilLabel = week === 1 ? '航路会議 ✓' : '航路会議・準備中';
     grid.append(button(councilLabel, week === 1 ? council : null, week === 1 ? 'saved' : ''));
     for (let day = first; day < first + 7; day++) {
-      const available = journalAvailable(voyage.departedOn, day, today);
       const date = dateForDay(voyage.departedOn, day);
       const record = voyage.journals[date];
       const saved = record?.morning || record?.evening || record?.gift;
-      const cell = button('DAY ' + day + (saved ? ' ✓' : ''), available ? () => journalEntry(day) : null);
+      const cell = button('DAY ' + day + (saved ? ' ✓' : ''), () => journalEntry(day));
       if (saved) cell.classList.add('saved');
-      if (day === currentDay) {
-        cell.classList.add('current');
-        cell.setAttribute('aria-current', 'date');
-      }
+      cells.push({ day, cell });
       grid.append(cell);
     }
     const group = disclosure('第' + week + '週　DAY ' + first + '–' + (first + 6), grid);
     if (week < 14) group.append(element('p', '次の航路会議へ（準備中）', 'muted'));
     if ([4, 7, 11].includes(week)) group.append(element('p', '⚓ 寄港地（準備中）', 'muted'));
-    group.open = week === Math.max(1, Math.ceil((Math.min(currentDay, 99) - 1) / 7));
+    weeks.push(group);
     app.append(group);
   }
+
+  let displayedDate;
+  let displayedWeek;
+  refreshMapDate = () => {
+    const now = new Date();
+    const today = localDate(now);
+    if (today !== displayedDate) {
+      displayedDate = today;
+      const currentDay = voyageDay(voyage.departedOn, today);
+      dayCount.textContent = 'DAY ' + currentDay + ' / 100';
+      morning.disabled = evening.disabled = currentDay === 1;
+      lockedMessage.hidden = currentDay !== 1;
+      for (const { day, cell } of cells) {
+        cell.disabled = !journalAvailable(voyage.departedOn, day, today);
+        cell.classList.toggle('current', day === currentDay);
+        if (day === currentDay) cell.setAttribute('aria-current', 'date');
+        else cell.removeAttribute('aria-current');
+      }
+      const week = Math.max(1, Math.ceil((Math.min(currentDay, 99) - 1) / 7));
+      if (week !== displayedWeek) weeks[week - 1].open = true;
+      displayedWeek = week;
+    }
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    clearTimeout(mapDateTimer);
+    mapDateTimer = setTimeout(refreshMapDate, midnight.getTime() - now.getTime());
+  };
+  refreshMapDate();
 }
 
 function ship() {
   page('My Ship／私の船', 'あなたと' + voyage.names.fairy + 'の、小さな船。');
-  const day = Math.min(voyageDay(voyage.departedOn), lastJournalDay);
   tiles([
-    ['航海日誌', '✎', () => journalEntry(day)],
+    ['航海日誌', '✎', () => journalEntry(Math.min(voyageDay(voyage.departedOn), lastJournalDay))],
     ['7つのルール', '◇', () => {
       page('航海の7つのルール');
       app.append(ruleList());
@@ -626,6 +657,12 @@ const screens = {
 function resume() {
   (screens[voyage.step] ?? (voyage.departedOn ? map : intro))();
 }
+
+window.addEventListener('pageshow', () => refreshMapDate?.());
+window.addEventListener('focus', () => refreshMapDate?.());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') refreshMapDate?.();
+});
 
 try {
   voyage = readVoyage(localStorage);
