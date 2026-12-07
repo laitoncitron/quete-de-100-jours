@@ -137,6 +137,7 @@ function preparation() {
   );
   actions(button('六つの島を巡る', () => advance('islands')),
     button('戻る', () => advance('intro'), 'secondary'));
+  app.append(promptButton('相棒に相談', 'P01'));
 }
 
 function tiles(items) {
@@ -155,7 +156,9 @@ function islandList() {
   page('六つの島を巡る');
   app.append(element('p', '100日後、どんな世界にいたいですか？\n六つの島を、心向くまま巡ってみましょう。\nすべての島を訪れなくても、大丈夫。', 'multiline'));
   tiles(islands.map(([name, icon], index) => [name, icon, () => islandPage(index)]));
-  actions(button('今の私へ', () => advance('present')));
+  actions(button('今の私へ', () => advance('present')),
+    button('戻る', () => advance('preparation'), 'secondary'));
+  app.append(promptButton('相棒に相談', 'P01'));
 }
 
 function islandPage(index) {
