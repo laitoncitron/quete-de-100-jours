@@ -218,6 +218,13 @@ PO承認：画面構成チェックリストを小さく試行し、各部門で
 
 PO試用要望：未設定は「追加」、設定済みは小さい編集アイコン（羽ペン候補）、急がない。R-05の鉛筆アイコン確定仕様と現行表示の差を確認。改善 [#51](https://github.com/laitoncitron/quete-de-100-jours/issues/51) に記録済み。PMOに後続改善として時期調整を依頼。具体的な羽ペン・配置・共通化範囲はBA案、着手前に整理。GitHub掲載済み、PMO受領未確認。要件変更PR・実装・マージなし。サイクル2優先作業を妨げない。
 
+## PMO-PO-048-TEST｜POマージ・試用報告（2026-12-08）
+
+- [PR #48](https://github.com/laitoncitron/quete-de-100-jours/pull/48) merged=true、merge 181b0b2f を確認。POのマージ作業完了。#28の実装・独立QAは既存BA-DEV-007で継続。
+- [#39](https://github.com/laitoncitron/quete-de-100-jours/issues/39)：POがスマホ・PCの表示OKを報告。QAのiPhone配置合格記録も確認。PO表示確認は完了、演出・遷移等の残条件はQAが整理する。全面受入完了とは扱わない。
+- [#30](https://github.com/laitoncitron/quete-de-100-jours/issues/30)：QA-PO-C01-001に従い自然な翌日到達待ち。POテスト準備報告を受領、結果は未確認。時計変更・初期化を求めない。日付更新の確認は翌日以降に引き継ぐ。
+- POへの再伝達不要。既存依頼の進捗更新のみ、新規起票・マージなし。
+
 ## 運用ルール
 - GitHubのIssue・PR・仕様書を正本とし、伝言板は未完了作業と次の行動の索引とする。個人の航海日誌や秘密情報は公開リポジトリに記載しない。
 - 依頼ID、依頼元・先、依頼内容、関連Issue/PR、伝達状態、対応状態を記録する。既存Issueがあれば再利用する。
