@@ -253,8 +253,8 @@ function toast() {
   app.append(destinationCard(), element('h2', '願いが叶った未来の私'),
     element('p', voyage.destination.future, 'panel'),
     element('p', '未来の自分に「おめでとう！」と声をかけましょう。よければ、お気に入りの飲み物で乾杯。'));
-  actions(button('おめでとう！', () => celebrate(byId('celebrate')), 'gold'),
-    button('航海の7つのルールへ', () => advance('rules')),
+  actions(button('おめでとう！', () => celebrate(byId('celebrate')), 'gold'));
+  actions(button('航海の7つのルールへ', () => advance('rules')),
     button('妖精への招待状へ戻る', () => advance('names'), 'secondary'));
   app.append(element('h2', '未来の風景を描いてみよう。'),
     element('p', 'あなたが目指す島には、どんな風景が広がっているのでしょう。\n絵を描いたり、好きな写真を集めたり、相棒にイラストを描いてもらったり。\n上手に描く必要はありません。\nまだ見ぬ世界を、少しだけ鮮やかに思い描いてみませんか？', 'multiline'),
