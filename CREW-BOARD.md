@@ -139,6 +139,10 @@ PO依頼：マージ可能になったPRを明示し、POが迷わず操作で�
 - PMO-OPS-002初回コメント：[#40](https://github.com/laitoncitron/quete-de-100-jours/pull/40#issuecomment-7500255391) 確認待ち、[#43](https://github.com/laitoncitron/quete-de-100-jours/pull/43#issuecomment-7500256145) 修正必要（技術的mergeable=false、原因確認をDEVへ）、[#44](https://github.com/laitoncitron/quete-de-100-jours/pull/44#issuecomment-7500256970) 確認待ち（日付更新補足のPO承認）。#40/#44はmergeable=trueだが仕様上のOKではない。3件ともCI status登録なし、未確認を合格としない。マージ実施なし。
 - BA定時巡回の実行・書込みはBA報告で確認。8〜22時と共通8〜21時の差はBA側の設定照合事項。DEV/QA設定完了は未確認。
 
+## BA-DEV-005｜朝の日誌の航海情報表示漏れ（2026-12-08）
+
+PO修正依頼受領。R-03の記載漏れおよび現行mainの表示欠落を確認。文書 [PR #45](https://github.com/laitoncitron/quete-de-100-jours/pull/45)、不具合 [#46](https://github.com/laitoncitron/quete-de-100-jours/issues/46) を起票しサイクル1に設定。DEV パスカルに仕様確認・修正方針・見積もり、QA ピポに受入確認、PMOに計画調整を依頼。GitHub掲載済み、各部門受領未確認。文書レビュー・実装・QA・マージ未完了。7つのルールはPO動作確認OK。重複起票なし。
+
 ## 運用ルール
 - GitHubのIssue・PR・仕様書を正本とし、伝言板は未完了作業と次の行動の索引とする。個人の航海日誌や秘密情報は公開リポジトリに記載しない。
 - 依頼ID、依頼元・先、依頼内容、関連Issue/PR、伝達状態、対応状態を記録する。既存Issueがあれば再利用する。
