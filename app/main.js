@@ -41,6 +41,24 @@ function field(label, value = '', { single = false, placeholder = '' } = {}) {
   return { wrapper, input, value: () => input.value.trim() };
 }
 
+function confirmDiscard(next, ...fields) {
+  const initialValues = fields.map(field => field.value());
+  return () => {
+    if (fields.every((field, index) => field.value() === initialValues[index])) {
+      next();
+      return;
+    }
+    const dialog = byId('discard-draft');
+    byId('discard-confirm').onclick = () => {
+      dialog.close();
+      next();
+    };
+    dialog.showModal();
+  };
+}
+
+byId('discard-cancel').onclick = () => byId('discard-draft').close();
+
 function actions(...buttons) {
   const row = element('div', undefined, 'actions');
   row.append(...buttons);
@@ -189,7 +207,7 @@ function islandPage(index) {
   app.append(element('p', hint, 'muted'), note.wrapper);
   actions(button('保存して島の一覧へ', () => save(current => ({
     ...current, islands: { ...current.islands, [index]: note.value() }
-  }), islandList, { showConfirmation: true })), button('戻る', islandList, 'secondary'));
+  }), islandList, { showConfirmation: true })), button('戻る', confirmDiscard(islandList, note), 'secondary'));
   app.append(promptButton('相棒に相談', 'P02', () => ({ island: index })));
 }
 
@@ -199,7 +217,7 @@ function presentPage() {
   app.append(present.wrapper);
   actions(button('目的地を考える', () => {
     if (requireFields(present)) advance('destination', { present: present.value() });
-  }), button('六つの島へ戻る', () => advance('islands'), 'secondary'));
+  }), button('六つの島へ戻る', confirmDiscard(() => advance('islands'), present), 'secondary'));
   app.append(promptButton('相棒に相談', 'P03'));
 }
 
@@ -230,7 +248,7 @@ function destinationPage() {
       advance('names', { destination: { future: future.value(), why: why.value(), name: name.value(), tagline: tagline.value() },
         names: voyage.names ?? { adventurer: '', fairy: fairyName() } });
     }
-  }), button('今の私へ戻る', () => advance('present'), 'secondary'));
+  }), button('今の私へ戻る', confirmDiscard(() => advance('present'), future, why, name, tagline), 'secondary'));
   app.append(promptButton('相棒に相談', 'P04'));
 }
 
@@ -244,7 +262,7 @@ function namesPage() {
   }, 'secondary'), element('p', '招待状を外部AIに渡せます。AIを使うかどうかは自由です。'));
   actions(button('未来への招待状へ', () => {
     if (requireFields(adventurer, fairy)) advance('toast', { names: names() });
-  }), button('目的地へ戻る', () => advance('destination'), 'secondary'));
+  }), button('目的地へ戻る', confirmDiscard(() => advance('destination'), adventurer, fairy), 'secondary'));
   app.append(promptButton('招待状を表示', 'fairy', () => ({ names: names() }), '妖精への招待状'));
 }
 
@@ -550,6 +568,7 @@ function journal(kind, day) {
   select.value = day;
   dateLabel.append(select);
   app.append(dateLabel);
+  if (morning) app.append(morningVoyageContext());
   const body = morning ? morningForm(record) : eveningForm(record);
   let savedBody = JSON.stringify(body.values());
   let gift;
@@ -588,6 +607,18 @@ function journal(kind, day) {
       }));
     app.append(card);
   }
+}
+
+function morningVoyageContext() {
+  const card = destinationCard();
+  // サイクル1で日誌を開けるのは、第1回航路会議の対象週だけ。
+  const priorities = (voyage.week?.quests ?? []).filter(quest => quest.trim());
+  if (priorities.length) {
+    const list = element('ul');
+    list.append(...priorities.map(quest => element('li', quest)));
+    card.append(element('h3', '今週、大切にしたいこと'), list);
+  }
+  return card;
 }
 
 function morningForm(record) {
