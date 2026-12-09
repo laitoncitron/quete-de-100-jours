@@ -626,7 +626,9 @@ function morningForm(record) {
   const body = score('体の調子', saved.body);
   const mind = score('心の調子', saved.mind);
   const present = field('今の私', saved.present);
-  const wish = field('夜、どんな気持ちになっていたい？', saved.wish);
+  const wish = field('今夜、どんな私になっていると嬉しい？', saved.wish, {
+    placeholder: '今日の終わりの自分を、自由に思い描いてみましょう。'
+  });
   const quests = threeFields('クエスト', saved.quests, '今日やること・やりたいこと');
   const priority = field('今日の私が大切にすること', saved.priority);
   app.append(body.group, mind.group, present.wrapper, wish.wrapper, ...quests.map(field => field.wrapper), priority.wrapper);
