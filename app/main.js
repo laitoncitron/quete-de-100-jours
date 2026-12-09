@@ -668,7 +668,11 @@ function eveningForm(record) {
   }
   refreshProgress();
   progress.setAttribute('aria-label', 'クエストの取り組み状況');
-  app.append(element('h2', '今朝、思い描いたこと'), element('p', record.morning?.wish || '未記入', 'panel'),
+  const morningWish = record.morning?.wish;
+  if (morningWish?.trim()) {
+    app.append(element('h2', '今朝、思い描いたこと'), element('p', morningWish, 'panel'));
+  }
+  app.append(
     body.group, mind.group, element('h2', '今日のクエスト'),
     element('p', '朝、決めたことはどうだった？\n少しでも取り組めたら、チェックしよう。', 'multiline'),
     ...checks.filter(Boolean).map(check => check.label), progress, count, notes.wrapper, element('p', '書きたいことがあれば。', 'muted'),
