@@ -472,16 +472,24 @@ function dayNinePreview() {
   actions(button('海図へ戻る', confirmDiscard(map, morning, evening), 'secondary'));
 }
 
+function canOpenTodayJournal(day) {
+  return (day >= 2 && day <= lastJournalDay) || (day === 9 && dayNinePreviewEnabled);
+}
+
+function openTodayJournal(openSavedJournal) {
+  const day = voyageDay(voyage.departedOn);
+  if (!canOpenTodayJournal(day)) return map();
+  return day === 9 ? dayNinePreview() : openSavedJournal(day);
+}
+
 function map() {
   page('海図');
   const dayCount = element('p', '', 'day-count center');
   const lockedMessage = element('p', '朝と夜の日誌は、翌日の DAY 2 から開けます。', 'center');
   app.append(destinationCard(true, true), dayCount, lockedMessage);
 
-  const journalDay = () => Math.min(voyageDay(voyage.departedOn), lastJournalDay);
-  const isDayNinePreview = () => dayNinePreviewEnabled && voyageDay(voyage.departedOn) === 9;
-  const morning = button('朝の航海日誌', () => isDayNinePreview() ? dayNinePreview() : openMorning(journalDay()), 'accent');
-  const evening = button('夜の航海日誌', () => isDayNinePreview() ? dayNinePreview() : journal('evening', journalDay()), 'night');
+  const morning = button('朝の航海日誌', () => openTodayJournal(openMorning), 'accent');
+  const evening = button('夜の航海日誌', () => openTodayJournal(day => journal('evening', day)), 'night');
   actions(morning, evening);
 
   const cells = [];
@@ -527,8 +535,11 @@ function map() {
       displayedDate = today;
       const currentDay = voyageDay(voyage.departedOn, today);
       dayCount.textContent = 'DAY ' + currentDay + ' / 100';
-      morning.disabled = evening.disabled = currentDay === 1;
-      lockedMessage.hidden = currentDay !== 1;
+      morning.disabled = evening.disabled = !canOpenTodayJournal(currentDay);
+      lockedMessage.hidden = canOpenTodayJournal(currentDay);
+      lockedMessage.textContent = currentDay === 1
+        ? '朝と夜の日誌は、翌日の DAY 2 から開けます。'
+        : '当日の日誌は準備中です。過去の日誌は海図の日付から開けます。';
       for (const preview of councilPreviews) preview.disabled = !canOpenCouncil(2, currentDay);
       for (const { day, cell } of cells) {
         cell.disabled = day === 9 && dayNinePreviewEnabled
@@ -552,7 +563,8 @@ function map() {
 function ship() {
   page('My Ship／私の船', 'あなたと' + voyage.names.fairy + 'の、小さな船。');
   tiles([
-    ['航海日誌', '✎', () => journalEntry(Math.min(voyageDay(voyage.departedOn), lastJournalDay))],
+    ['航海日誌', '✎', canOpenTodayJournal(voyageDay(voyage.departedOn))
+      ? () => openTodayJournal(journalEntry) : null],
     ['7つのルール', '◇', () => {
       page('航海の7つのルール');
       app.append(ruleList());
