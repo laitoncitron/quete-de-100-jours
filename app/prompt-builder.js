@@ -21,7 +21,9 @@ export function buildPrompt(id, voyage, options = {}) {
   const record = voyage.journals?.[date] ?? {};
   const morning = options.morning ?? record.morning ?? {};
   const evening = options.evening ?? record.evening ?? {};
-  const week = options.week ?? voyage.week?.quests;
+  const period = id === 'P08' ? councilPeriod(options.councilNumber ?? 1) : null;
+  if (id === 'P08' && !period) throw new RangeError('Invalid council number');
+  const week = options.week ?? (period && period.number > 1 ? [] : voyage.week?.quests);
   const names = options.names ?? voyage.names ?? {};
   if (id === 'fairy') {
     const template = voyage.departedOn ? prompts.fairy : prompts.fairy.replace('出航日：', '出港予定日：');
@@ -35,8 +37,6 @@ export function buildPrompt(id, voyage, options = {}) {
     }, /［([^］]+)］/g);
   }
   const island = islands[options.island] ?? [];
-  const period = id === 'P08' ? councilPeriod(options.councilNumber ?? 1) : null;
-  if (id === 'P08' && !period) throw new RangeError('Invalid council number');
   return fill(prompts[id], {
     島の名前: id === 'P02' ? island[0] : destination.name,
     島の問いかけ: island[2],

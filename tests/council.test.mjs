@@ -38,6 +38,8 @@ test('P08 uses the requested council period and draft quests', () => {
     assert.equal(buildPrompt('P08', voyage, options), buildPrompt('P08', voyage, { ...options, councilNumber: 1 }));
   }
   assert.match(buildPrompt('P08', voyage, { councilNumber: 14, week: [] }), /航海日数：DAY 93 ～ 99/);
+  assert.ok(!buildPrompt('P08', voyage, { councilNumber: 2 }).includes('前週の方針'));
+  assert.ok(buildPrompt('P08', voyage).includes('前週の方針'));
   assert.throws(() => buildPrompt('P08', voyage, { councilNumber: 15 }), RangeError);
 });
 
