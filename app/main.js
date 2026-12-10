@@ -1,5 +1,5 @@
 import { islands, rules, fairyName } from './content.js';
-import { dateForDay, localDate, voyageDay, journalAvailable, readVoyage, restartVoyage, updateVoyage, withJournal, lastJournalDay } from './model.js';
+import { dateForDay, localDate, voyageDay, journalAvailable, readVoyage, restartVoyage, updateVoyage, withJournal, lastJournalDay, storageKey } from './model.js';
 import { buildPrompt } from './prompt-builder.js';
 import { routeFormats } from './prompts.js';
 import { canOpenCouncil, previousCouncilWeek } from './council.js';
@@ -13,7 +13,7 @@ const promptText = byId('promptText');
 const notice = byId('notice');
 const restartDialog = byId('restart-dialog');
 const restartCancel = byId('restart-cancel');
-const storageRiskMessage = '航海の記録は、今お使いのブラウザに保存されます。別の端末やブラウザには引き継がれません。ブラウザのデータを削除すると、航海の記録が失われることがあります。バックアップ・復元機能は、現在準備中です。大切な記録は、別の場所にも残しておくことをおすすめします。';
+const storageRiskMessage = '航海の記録は、今お使いのブラウザに保存されます。別の端末やブラウザには引き継がれません。ブラウザのデータを削除すると、航海の記録が失われることがあります。設定から航海データをJSONファイルに書き出せます。アプリ内での取り込みは準備中です。';
 // Set to false to release the council preview without the DAY 9 preview.
 const dayNinePreviewEnabled = true;
 const copyOnlyNotice = '入力はアプリに保存されません。画面を離れる前にコピーし、メモなどに貼り付けて残してください。';
@@ -579,10 +579,37 @@ function ship() {
   ]);
 }
 
+function exportVoyage() {
+  let url;
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (raw === null) {
+      notice.textContent = '書き出せる航海データがありません。';
+      return;
+    }
+    JSON.parse(raw);
+    url = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));
+    const link = element('a');
+    link.href = url;
+    link.download = 'quete-de-100-jours-' + localDate() + '.json';
+    document.body.append(link);
+    try {
+      link.click();
+    } finally {
+      link.remove();
+    }
+    notice.textContent = 'ダウンロードを開始しました。ファイルが保存されたことをご確認ください。';
+  } catch {
+    notice.textContent = '航海データを書き出せませんでした。';
+  } finally {
+    if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
 function settings() {
   page('設定');
   app.append(element('p', storageRiskMessage, 'panel'));
-  actions(button('データのアウトプット（準備中）', null, 'secondary'),
+  actions(button('航海データを書き出す（JSON）', exportVoyage, 'secondary'),
     button('データのインプット（準備中）', null, 'secondary'));
 }
 
@@ -705,7 +732,9 @@ function morningForm(record) {
   const body = score('体の調子', saved.body);
   const mind = score('心の調子', saved.mind);
   const present = field('今の私', saved.present);
-  const wish = field('夜、どんな気持ちになっていたい？', saved.wish);
+  const wish = field('今夜、どんな私になっていると嬉しい？', saved.wish, {
+    placeholder: '今日の終わりの自分を、自由に思い描いてみましょう。'
+  });
   const quests = threeFields('クエスト', saved.quests, '今日やること・やりたいこと');
   const priority = field('今日の私が大切にすること', saved.priority);
   app.append(body.group, mind.group, present.wrapper, wish.wrapper, ...quests.map(field => field.wrapper), priority.wrapper);
