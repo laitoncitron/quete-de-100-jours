@@ -2,6 +2,7 @@ import { islands, rules, fairyName } from './content.js';
 import { dateForDay, localDate, voyageDay, journalAvailable, readVoyage, restartVoyage, updateVoyage, withJournal, lastJournalDay } from './model.js';
 import { buildPrompt } from './prompt-builder.js';
 import { routeFormats } from './prompts.js';
+import { canOpenCouncil, previousCouncilWeek } from './council.js';
 import { celebrate } from './celebration.js';
 
 const byId = id => document.getElementById(id);
@@ -13,6 +14,9 @@ const notice = byId('notice');
 const restartDialog = byId('restart-dialog');
 const restartCancel = byId('restart-cancel');
 const storageRiskMessage = '航海の記録は、今お使いのブラウザに保存されます。別の端末やブラウザには引き継がれません。ブラウザのデータを削除すると、航海の記録が失われることがあります。バックアップ・復元機能は、現在準備中です。大切な記録は、別の場所にも残しておくことをおすすめします。';
+// Set to false to release the council preview without the DAY 9 preview.
+const dayNinePreviewEnabled = true;
+const copyOnlyNotice = '入力はアプリに保存されません。画面を離れる前にコピーし、メモなどに貼り付けて残してください。';
 let voyage;
 let refreshMapDate;
 let mapDateTimer;
@@ -136,11 +140,15 @@ function requireFields(...fields) {
 
 function promptButton(label, id, options = () => ({}), title = '相棒への相談案') {
   return button(label, () => {
-    dialog.querySelector('h2').textContent = title;
-    promptText.value = buildPrompt(id, voyage, options());
-    byId('copy-status').textContent = '';
-    dialog.showModal();
+    showCopyText(title, buildPrompt(id, voyage, options()));
   }, 'consult');
+}
+
+function showCopyText(title, text) {
+  dialog.querySelector('h2').textContent = title;
+  promptText.value = text;
+  byId('copy-status').textContent = '';
+  dialog.showModal();
 }
 
 function illustration(id, options, label = 'イラスト用プロンプト') {
@@ -420,6 +428,50 @@ function goodnight() {
   actions(button('おやすみなさい', () => advance('map'), 'night'));
 }
 
+function previewPage(title, subtitle, fields) {
+  page(title, subtitle);
+  home.onclick = confirmDiscard(ship, ...fields);
+  app.append(element('p', copyOnlyNotice, 'panel'), ...fields.map(field => field.wrapper));
+}
+
+function councilPreview() {
+  if (!canOpenCouncil(2, voyageDay(voyage.departedOn))) return map();
+  const reflection = field('どんな一週間でしたか？');
+  const quests = threeFields('次週の方針', [], '大切にしたいこと・やりたいこと');
+  const previous = previousCouncilWeek(2, voyage.departedOn, voyage.journals, voyage.week?.quests);
+  previewPage('第2回 航路会議（プレビュー）', 'DAY 9–15', [reflection, ...quests]);
+  const records = previous.entries.map(({ day, date, morning, evening }) =>
+    disclosure('DAY ' + day + '　' + date, ...[
+      ['朝', morning && [morning.present, morning.wish, ...(morning.quests ?? []), morning.priority]],
+      ['夜', evening && [evening.title, evening.notes, evening.treasure, evening.memory]]
+    ].filter(([, values]) => values?.some(Boolean)).map(([label, values]) =>
+      element('p', [label, ...values.filter(Boolean)].join('\n'), 'multiline'))));
+  const previousDetails = disclosure('前週の方針と航海日誌',
+    ...previous.quests.map(quest => element('p', quest, 'multiline')), ...records);
+  app.querySelector('h1').after(previousDetails);
+  const week = () => quests.map(quest => quest.value());
+  actions(button('会議の内容をコピー', () => showCopyText('会議の内容', [
+    '第2回 航路会議　DAY 9–15',
+    '振り返り\n' + reflection.value(),
+    '次週の方針\n' + week().filter(Boolean).join('\n')
+  ].join('\n\n'))));
+  app.append(element('p', 'イラスト用プロンプトには、この画面の入力を使います。'));
+  actions(...Object.keys(routeFormats).map(format =>
+    illustration('P08', () => ({ councilNumber: 2, week: week(), format }), format)));
+  actions(button('海図へ戻る', confirmDiscard(map, reflection, ...quests), 'secondary'));
+}
+
+function dayNinePreview() {
+  if (!dayNinePreviewEnabled || voyageDay(voyage.departedOn) < 9) return map();
+  const date = dateForDay(voyage.departedOn, 9);
+  const morning = field('朝の航海日誌', '', { placeholder: '今の私、今日やりたいこと' });
+  const evening = field('夜の航海日誌', '', { placeholder: '今日を振り返って' });
+  previewPage('航海日誌（コピー用）', date + ' ／ DAY 9', [morning, evening]);
+  actions(button('日誌をコピー', () => showCopyText('DAY 9 の航海日誌',
+    date + ' ／ DAY 9\n\n朝の航海日誌\n' + morning.value() + '\n\n夜の航海日誌\n' + evening.value())));
+  actions(button('海図へ戻る', confirmDiscard(map, morning, evening), 'secondary'));
+}
+
 function map() {
   page('海図');
   const dayCount = element('p', '', 'day-count center');
@@ -427,28 +479,40 @@ function map() {
   app.append(destinationCard(true, true), dayCount, lockedMessage);
 
   const journalDay = () => Math.min(voyageDay(voyage.departedOn), lastJournalDay);
-  const morning = button('朝の航海日誌', () => openMorning(journalDay()), 'accent');
-  const evening = button('夜の航海日誌', () => journal('evening', journalDay()), 'night');
+  const isDayNinePreview = () => dayNinePreviewEnabled && voyageDay(voyage.departedOn) === 9;
+  const morning = button('朝の航海日誌', () => isDayNinePreview() ? dayNinePreview() : openMorning(journalDay()), 'accent');
+  const evening = button('夜の航海日誌', () => isDayNinePreview() ? dayNinePreview() : journal('evening', journalDay()), 'night');
   actions(morning, evening);
 
   const cells = [];
   const weeks = [];
+  const councilPreviews = [];
   for (let week = 1; week <= 14; week++) {
     const first = 2 + (week - 1) * 7;
     const grid = element('div', undefined, 'days');
     const councilLabel = week === 1 ? '航路会議 ✓' : '航路会議・準備中';
-    grid.append(button(councilLabel, week === 1 ? council : null, week === 1 ? 'saved' : ''));
+    const councilCell = week === 2
+      ? button('航路会議プレビュー', councilPreview)
+      : button(councilLabel, week === 1 ? council : null, week === 1 ? 'saved' : '');
+    if (week === 2) councilPreviews.push(councilCell);
+    grid.append(councilCell);
     for (let day = first; day < first + 7; day++) {
       const date = dateForDay(voyage.departedOn, day);
       const record = voyage.journals[date];
       const saved = record?.morning || record?.evening || record?.gift;
-      const cell = button('DAY ' + day + (saved ? ' ✓' : ''), () => journalEntry(day));
+      const preview = day === 9 && dayNinePreviewEnabled;
+      const cell = button('DAY ' + day + (preview ? '（コピー用）' : saved ? ' ✓' : ''),
+        preview ? dayNinePreview : () => journalEntry(day));
       if (saved) cell.classList.add('saved');
       cells.push({ day, cell });
       grid.append(cell);
     }
     const group = disclosure('第' + week + '週　DAY ' + first + '–' + (first + 6), grid);
-    if (week < 14) group.append(element('p', '次の航路会議へ（準備中）', 'muted'));
+    if (week === 1) {
+      const nextCouncil = button('第2回 航路会議プレビューへ', councilPreview, 'secondary');
+      councilPreviews.push(nextCouncil);
+      group.append(nextCouncil);
+    } else if (week < 14) group.append(element('p', '次の航路会議へ（準備中）', 'muted'));
     if ([4, 7, 11].includes(week)) group.append(element('p', '⚓ 寄港地（準備中）', 'muted'));
     weeks.push(group);
     app.append(group);
@@ -465,8 +529,11 @@ function map() {
       dayCount.textContent = 'DAY ' + currentDay + ' / 100';
       morning.disabled = evening.disabled = currentDay === 1;
       lockedMessage.hidden = currentDay !== 1;
+      for (const preview of councilPreviews) preview.disabled = !canOpenCouncil(2, currentDay);
       for (const { day, cell } of cells) {
-        cell.disabled = !journalAvailable(voyage.departedOn, day, today);
+        cell.disabled = day === 9 && dayNinePreviewEnabled
+          ? currentDay < 9
+          : !journalAvailable(voyage.departedOn, day, today);
         cell.classList.toggle('current', day === currentDay);
         if (day === currentDay) cell.setAttribute('aria-current', 'date');
         else cell.removeAttribute('aria-current');
