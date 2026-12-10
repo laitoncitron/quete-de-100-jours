@@ -1,5 +1,5 @@
 import { islands, rules, fairyName } from './content.js';
-import { dateForDay, localDate, voyageDay, journalAvailable, readVoyage, restartVoyage, updateVoyage, withJournal, lastJournalDay } from './model.js';
+import { dateForDay, localDate, voyageDay, journalAvailable, readVoyage, restartVoyage, updateVoyage, withJournal, lastJournalDay, storageKey } from './model.js';
 import { buildPrompt } from './prompt-builder.js';
 import { routeFormats } from './prompts.js';
 import { celebrate } from './celebration.js';
@@ -12,7 +12,7 @@ const promptText = byId('promptText');
 const notice = byId('notice');
 const restartDialog = byId('restart-dialog');
 const restartCancel = byId('restart-cancel');
-const storageRiskMessage = '航海の記録は、今お使いのブラウザに保存されます。別の端末やブラウザには引き継がれません。ブラウザのデータを削除すると、航海の記録が失われることがあります。バックアップ・復元機能は、現在準備中です。大切な記録は、別の場所にも残しておくことをおすすめします。';
+const storageRiskMessage = '航海の記録は、今お使いのブラウザに保存されます。別の端末やブラウザには引き継がれません。ブラウザのデータを削除すると、航海の記録が失われることがあります。設定から航海データをJSONファイルに書き出せます。アプリ内での取り込みは準備中です。';
 let voyage;
 let refreshMapDate;
 let mapDateTimer;
@@ -500,10 +500,37 @@ function ship() {
   ]);
 }
 
+function exportVoyage() {
+  let url;
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (raw === null) {
+      notice.textContent = '書き出せる航海データがありません。';
+      return;
+    }
+    JSON.parse(raw);
+    url = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));
+    const link = element('a');
+    link.href = url;
+    link.download = 'quete-de-100-jours-' + localDate() + '.json';
+    document.body.append(link);
+    try {
+      link.click();
+    } finally {
+      link.remove();
+    }
+    notice.textContent = 'ダウンロードを開始しました。ファイルが保存されたことをご確認ください。';
+  } catch {
+    notice.textContent = '航海データを書き出せませんでした。';
+  } finally {
+    if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
 function settings() {
   page('設定');
   app.append(element('p', storageRiskMessage, 'panel'));
-  actions(button('データのアウトプット（準備中）', null, 'secondary'),
+  actions(button('航海データを書き出す（JSON）', exportVoyage, 'secondary'),
     button('データのインプット（準備中）', null, 'secondary'));
 }
 
