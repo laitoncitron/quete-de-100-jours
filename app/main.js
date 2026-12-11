@@ -666,6 +666,7 @@ function openMorning(day) {
   actions(button('朝の航海日誌へ', () => {
     // The rules screen is also usable if browser storage is temporarily unavailable.
     if (!save(current => withJournal(current, date, 'morningRulesSeen', true), () => journal('morning', day))) {
+      if (voyageReadFailed) return;
       journal('morning', day);
       notice.textContent = 'ルールの確認を保存できませんでした。日誌の保存時にもう一度お試しください。';
     }
@@ -712,9 +713,13 @@ function journal(kind, day) {
   let gift;
   let savedGift = record.gift ?? '';
   function move(next) {
+    if (voyageReadFailed) {
+      select.value = day;
+      return;
+    }
     const dirty = savedBody !== JSON.stringify(body.values()) || (gift && savedGift !== gift.value());
     if (!dirty || window.confirm('保存していない入力を破棄して移動しますか？')) {
-      next();
+      runVoyageAction(next);
     } else {
       select.value = day;
     }
