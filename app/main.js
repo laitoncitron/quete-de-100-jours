@@ -18,6 +18,7 @@ const storageRiskMessage = '航海の記録は、今お使いのブラウザに�
 const dayNinePreviewEnabled = true;
 const copyOnlyNotice = '入力はアプリに保存されません。画面を離れる前にコピーし、メモなどに貼り付けて残してください。';
 let voyage;
+let voyageReadFailed = false;
 let refreshMapDate;
 let mapDateTimer;
 
@@ -85,6 +86,7 @@ function page(title, subtitle, style = '') {
 }
 
 function save(update, next, { showConfirmation = false } = {}) {
+  if (voyageReadFailed) return false;
   try {
     voyage = updateVoyage(localStorage, update);
   } catch {
@@ -107,6 +109,7 @@ function advance(step, values = {}) {
 }
 
 byId('restart').onclick = () => {
+  if (voyageReadFailed) return;
   const departed = Boolean(voyage?.departedOn);
   byId('restart-title').textContent = departed
     ? '現在の航海を終了して、新しく始めますか？'
@@ -121,6 +124,7 @@ byId('restart').onclick = () => {
 restartCancel.onclick = () => restartDialog.close();
 byId('restart-confirm').onclick = () => {
   restartDialog.close();
+  if (voyageReadFailed) return;
   try {
     voyage = restartVoyage(localStorage);
   } catch {
@@ -811,6 +815,9 @@ try {
   voyage = readVoyage(localStorage);
   resume();
 } catch {
+  voyageReadFailed = true;
+  voyage = undefined;
+  byId('restart').disabled = true;
   page('航海を読み込めませんでした');
-  app.append(element('p', 'ブラウザの保存設定を確認してから、ページを再読み込みしてください。'));
+  app.append(element('p', '保存済みのデータを保護するため、更新と初期化を停止しました。ブラウザの保存設定を確認してから、ページを再読み込みしてください。'));
 }

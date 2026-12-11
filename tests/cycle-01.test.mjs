@@ -53,6 +53,8 @@ test('新しい航海は現在の航海だけを初期化し、再読み込み�
     ...value,
     step: 'map',
     departedOn: '2026-12-07',
+    destination: { name: '架空の島' },
+    names: { adventurer: '冒険者', fairy: '妖精' },
     islands: { 0: '海辺' },
     journals: { '2026-12-08': { gift: '記録' } }
   }));
@@ -112,4 +114,28 @@ test('登録済みプロンプトに対応する記録と形式を差し込む',
   }
   voyage.destination.tagline = '波とともに {そのまま}';
   assert.match(buildPrompt('P08', voyage, { format: 'PC壁紙' }), /波とともに \{そのまま\}/);
+});
+
+test('更新や初期化の直前に読み込めない原本は書き換えない', () => {
+  const valid = { version: 1, step: 'preparation', islands: {}, journals: {} };
+  const invalid = ['', '{', 'null', JSON.stringify({ ...valid, version: 2 }),
+    JSON.stringify({ ...valid, islands: [] }), JSON.stringify({ ...valid, journals: true }),
+    JSON.stringify({ ...valid, step: 'unknown' }), JSON.stringify({ ...valid, step: 'map' }),
+    JSON.stringify({ ...valid, journals: { '2026-02-30': {} } })];
+  for (const raw of invalid) {
+    let current = JSON.stringify(valid);
+    let writes = 0;
+    const storage = { getItem: () => current, setItem() { writes++; } };
+    assert.deepEqual(readVoyage(storage), valid);
+    current = raw;
+    assert.throws(() => updateVoyage(storage, () => assert.fail('更新コールバックが実行された')));
+    assert.throws(() => restartVoyage(storage));
+    assert.equal(current, raw);
+    assert.equal(writes, 0);
+  }
+  const inaccessible = { getItem() { throw new Error('読込不可'); }, setItem() { assert.fail('書き込まれた'); } };
+  assert.throws(() => restartVoyage(inaccessible), /読込不可/);
+  for (const step of ['intro', 'preparation', 'islands', 'present', 'destination']) {
+    assert.equal(readVoyage({ getItem: () => JSON.stringify({ ...valid, step }) }).step, step);
+  }
 });
