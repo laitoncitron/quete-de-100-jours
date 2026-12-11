@@ -1,6 +1,7 @@
 import { prompts, routeFormats } from './prompts.js';
 import { dateForDay, localDate } from './model.js';
 import { islands } from './content.js';
+import { councilPeriod } from './council.js';
 
 const list = values => (values ?? []).filter(Boolean).map(value => '- ' + value).join('\n');
 
@@ -20,7 +21,9 @@ export function buildPrompt(id, voyage, options = {}) {
   const record = voyage.journals?.[date] ?? {};
   const morning = options.morning ?? record.morning ?? {};
   const evening = options.evening ?? record.evening ?? {};
-  const week = options.week ?? voyage.week?.quests;
+  const period = id === 'P08' ? councilPeriod(options.councilNumber ?? 1) : null;
+  if (id === 'P08' && !period) throw new RangeError('Invalid council number');
+  const week = options.week ?? (period && period.number > 1 ? [] : voyage.week?.quests);
   const names = options.names ?? voyage.names ?? {};
   if (id === 'fairy') {
     const template = voyage.departedOn ? prompts.fairy : prompts.fairy.replace('出航日：', '出港予定日：');
@@ -61,11 +64,11 @@ export function buildPrompt(id, voyage, options = {}) {
     今日の小さな宝物: evening.treasure,
     覚えておきたいこと: evening.memory,
     今日のタイトル: evening.title,
-    回数: 1,
-    開始日: id === 'P08' ? dateForDay(voyage.departedOn, 2) : '',
-    終了日: id === 'P08' ? dateForDay(voyage.departedOn, 8) : '',
-    開始日数: 2,
-    終了日数: 8,
+    回数: period?.number,
+    開始日: id === 'P08' ? dateForDay(voyage.departedOn, period.firstDay) : '',
+    終了日: id === 'P08' ? dateForDay(voyage.departedOn, period.lastDay) : '',
+    開始日数: period?.firstDay,
+    終了日数: period?.lastDay,
     次の一週間のクエスト: list(week),
     形式別の指示: routeFormats[options.format]
   });
