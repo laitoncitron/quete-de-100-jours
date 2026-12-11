@@ -139,3 +139,24 @@ test('更新や初期化の直前に読み込めない原本は書き換えな�
     assert.equal(readVoyage({ getItem: () => JSON.stringify({ ...valid, step }) }).step, step);
   }
 });
+
+test('日誌やルールの既知項目が不正なら原本を保持する', () => {
+  const valid = { version: 1, step: 'preparation', islands: {}, journals: {} };
+  for (const fields of [
+    { journals: { '2026-12-07': { morning: { quests: '不正' } } } },
+    { journals: { '2026-12-07': { morning: { wish: 1 } } } },
+    { journals: { '2026-12-07': { morning: '不正' } } },
+    { journals: { '2026-12-07': { gift: {} } } },
+    { rules: [[1, '不正']] }
+  ]) {
+    const raw = JSON.stringify({ ...valid, ...fields });
+    const storage = { getItem: () => raw, setItem: () => assert.fail('原本が上書きされた') };
+    assert.throws(() => readVoyage(storage));
+    assert.throws(() => updateVoyage(storage, value => value));
+    assert.throws(() => restartVoyage(storage));
+  }
+  const legitimate = { ...valid, rules: [['ルール', '']], journals: {
+    '2026-12-07': { morning: { quests: ['', null], wish: '', unknown: 1 }, evening: { checked: [null, ''] }, gift: '' }
+  } };
+  assert.deepEqual(readVoyage({ getItem: () => JSON.stringify(legitimate) }), legitimate);
+});

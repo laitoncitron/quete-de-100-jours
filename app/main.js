@@ -1,5 +1,5 @@
 import { islands, rules, fairyName } from './content.js';
-import { dateForDay, localDate, voyageDay, journalAvailable, readVoyage, restartVoyage, updateVoyage, withJournal, lastJournalDay, storageKey } from './model.js';
+import { dateForDay, localDate, voyageDay, journalAvailable, readVoyage, restartVoyage, updateVoyage, withJournal, lastJournalDay, storageKey, VoyageReadError } from './model.js';
 import { buildPrompt } from './prompt-builder.js';
 import { routeFormats } from './prompts.js';
 import { canOpenCouncil, previousCouncilWeek } from './council.js';
@@ -33,7 +33,7 @@ function button(text, action, style = '') {
   const node = element('button', text, style);
   node.type = 'button';
   node.disabled = !action;
-  if (action) node.addEventListener('click', action);
+  if (action) node.addEventListener('click', () => runVoyageAction(action));
   return node;
 }
 
@@ -56,7 +56,7 @@ function confirmDiscard(next, ...fields) {
     const dialog = byId('discard-draft');
     byId('discard-confirm').onclick = () => {
       dialog.close();
-      next();
+      runVoyageAction(next);
     };
     dialog.showModal();
   };
@@ -79,17 +79,41 @@ function page(title, subtitle, style = '') {
   app.replaceChildren(heading);
   if (subtitle) app.append(element('p', subtitle, 'center'));
   home.hidden = voyage?.step !== 'map';
-  home.onclick = ship;
+  home.onclick = () => runVoyageAction(ship);
   heading.focus({ preventScroll: true });
   window.scrollTo(0, 0);
   notice.textContent = '';
+}
+
+const voyageReadMessage = '保存済みのデータを保護するため、更新と初期化を停止しました。入力中の内容があれば手元に控え、ページを再読み込みしてください。';
+
+function protectVoyage() {
+  voyageReadFailed = true;
+  byId('restart').disabled = true;
+  home.hidden = true;
+  refreshMapDate = undefined;
+  clearTimeout(mapDateTimer);
+  notice.textContent = voyageReadMessage;
+}
+
+function runVoyageAction(action) {
+  if (voyageReadFailed) return;
+  try {
+    action();
+  } catch {
+    protectVoyage();
+  }
 }
 
 function save(update, next, { showConfirmation = false } = {}) {
   if (voyageReadFailed) return false;
   try {
     voyage = updateVoyage(localStorage, update);
-  } catch {
+  } catch (error) {
+    if (error instanceof VoyageReadError) {
+      protectVoyage();
+      return false;
+    }
     notice.textContent = '保存できませんでした。ブラウザの保存設定や空き容量を確認してください。';
     return false;
   }
@@ -127,11 +151,15 @@ byId('restart-confirm').onclick = () => {
   if (voyageReadFailed) return;
   try {
     voyage = restartVoyage(localStorage);
-  } catch {
+  } catch (error) {
+    if (error instanceof VoyageReadError) {
+      protectVoyage();
+      return;
+    }
     notice.textContent = '航海を初期化できませんでした。ブラウザの保存設定を確認してください。';
     return;
   }
-  resume();
+  runVoyageAction(resume);
 };
 
 function requireFields(...fields) {
@@ -815,9 +843,7 @@ try {
   voyage = readVoyage(localStorage);
   resume();
 } catch {
-  voyageReadFailed = true;
   voyage = undefined;
-  byId('restart').disabled = true;
   page('航海を読み込めませんでした');
-  app.append(element('p', '保存済みのデータを保護するため、更新と初期化を停止しました。ブラウザの保存設定を確認してから、ページを再読み込みしてください。'));
+  protectVoyage();
 }
