@@ -1,5 +1,5 @@
 import { islands, rules, fairyName } from './content.js';
-import { dateForDay, localDate, voyageDay, journalAvailable, readVoyage, restartVoyage, updateVoyage, withJournal, lastJournalDay, storageKey } from './model.js';
+import { dateForDay, localDate, voyageDay, journalAvailable, readVoyage, restartVoyage, updateVoyage, withJournal, lastJournalDay, storageKey, VoyageReadError } from './model.js';
 import { buildPrompt } from './prompt-builder.js';
 import { routeFormats } from './prompts.js';
 import { canOpenCouncil, previousCouncilWeek } from './council.js';
@@ -18,6 +18,7 @@ const storageRiskMessage = '航海の記録は、今お使いのブラウザに�
 const dayNinePreviewEnabled = true;
 const copyOnlyNotice = '入力はアプリに保存されません。画面を離れる前にコピーし、メモなどに貼り付けて残してください。';
 let voyage;
+let voyageReadFailed = false;
 let refreshMapDate;
 let mapDateTimer;
 
@@ -32,7 +33,7 @@ function button(text, action, style = '') {
   const node = element('button', text, style);
   node.type = 'button';
   node.disabled = !action;
-  if (action) node.addEventListener('click', action);
+  if (action) node.addEventListener('click', () => runVoyageAction(action));
   return node;
 }
 
@@ -55,7 +56,7 @@ function confirmDiscard(next, ...fields) {
     const dialog = byId('discard-draft');
     byId('discard-confirm').onclick = () => {
       dialog.close();
-      next();
+      runVoyageAction(next);
     };
     dialog.showModal();
   };
@@ -78,16 +79,41 @@ function page(title, subtitle, style = '') {
   app.replaceChildren(heading);
   if (subtitle) app.append(element('p', subtitle, 'center'));
   home.hidden = voyage?.step !== 'map';
-  home.onclick = ship;
+  home.onclick = () => runVoyageAction(ship);
   heading.focus({ preventScroll: true });
   window.scrollTo(0, 0);
   notice.textContent = '';
 }
 
+const voyageReadMessage = '保存済みのデータを保護するため、更新と初期化を停止しました。入力中の内容があれば手元に控え、ページを再読み込みしてください。';
+
+function protectVoyage() {
+  voyageReadFailed = true;
+  byId('restart').disabled = true;
+  home.hidden = true;
+  refreshMapDate = undefined;
+  clearTimeout(mapDateTimer);
+  notice.textContent = voyageReadMessage;
+}
+
+function runVoyageAction(action) {
+  if (voyageReadFailed) return;
+  try {
+    action();
+  } catch {
+    protectVoyage();
+  }
+}
+
 function save(update, next, { showConfirmation = false } = {}) {
+  if (voyageReadFailed) return false;
   try {
     voyage = updateVoyage(localStorage, update);
-  } catch {
+  } catch (error) {
+    if (error instanceof VoyageReadError) {
+      protectVoyage();
+      return false;
+    }
     notice.textContent = '保存できませんでした。ブラウザの保存設定や空き容量を確認してください。';
     return false;
   }
@@ -107,6 +133,7 @@ function advance(step, values = {}) {
 }
 
 byId('restart').onclick = () => {
+  if (voyageReadFailed) return;
   const departed = Boolean(voyage?.departedOn);
   byId('restart-title').textContent = departed
     ? '現在の航海を終了して、新しく始めますか？'
@@ -121,13 +148,18 @@ byId('restart').onclick = () => {
 restartCancel.onclick = () => restartDialog.close();
 byId('restart-confirm').onclick = () => {
   restartDialog.close();
+  if (voyageReadFailed) return;
   try {
     voyage = restartVoyage(localStorage);
-  } catch {
+  } catch (error) {
+    if (error instanceof VoyageReadError) {
+      protectVoyage();
+      return;
+    }
     notice.textContent = '航海を初期化できませんでした。ブラウザの保存設定を確認してください。';
     return;
   }
-  resume();
+  runVoyageAction(resume);
 };
 
 function requireFields(...fields) {
@@ -634,6 +666,7 @@ function openMorning(day) {
   actions(button('朝の航海日誌へ', () => {
     // The rules screen is also usable if browser storage is temporarily unavailable.
     if (!save(current => withJournal(current, date, 'morningRulesSeen', true), () => journal('morning', day))) {
+      if (voyageReadFailed) return;
       journal('morning', day);
       notice.textContent = 'ルールの確認を保存できませんでした。日誌の保存時にもう一度お試しください。';
     }
@@ -680,9 +713,13 @@ function journal(kind, day) {
   let gift;
   let savedGift = record.gift ?? '';
   function move(next) {
+    if (voyageReadFailed) {
+      select.value = day;
+      return;
+    }
     const dirty = savedBody !== JSON.stringify(body.values()) || (gift && savedGift !== gift.value());
     if (!dirty || window.confirm('保存していない入力を破棄して移動しますか？')) {
-      next();
+      runVoyageAction(next);
     } else {
       select.value = day;
     }
@@ -811,6 +848,7 @@ try {
   voyage = readVoyage(localStorage);
   resume();
 } catch {
+  voyage = undefined;
   page('航海を読み込めませんでした');
-  app.append(element('p', 'ブラウザの保存設定を確認してから、ページを再読み込みしてください。'));
+  protectVoyage();
 }

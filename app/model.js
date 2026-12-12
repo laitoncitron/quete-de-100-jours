@@ -25,17 +25,68 @@ function emptyVoyage(step = 'intro') {
   return { version: 1, step, islands: {}, journals: {} };
 }
 
+const preparationSteps = ['intro', 'preparation', 'islands', 'present', 'destination'];
+const namedSteps = ['names', 'toast', 'rules', 'oath'];
+const departedSteps = ['departed', 'council', 'goodnight', 'map'];
+const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+function isCalendarDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+const isText = value => typeof value === 'string';
+const isTextList = value => Array.isArray(value) && value.every(item => item == null || isText(item));
+const optionalText = (record, keys) => keys.every(key => record[key] == null || isText(record[key]));
+
+function isJournalForm(value, textFields, listField) {
+  return value == null || (isRecord(value) && optionalText(value, textFields) &&
+    (value[listField] == null || isTextList(value[listField])) &&
+    ['body', 'mind'].every(key => value[key] == null || Number.isFinite(value[key])));
+}
+
+function isJournalRecord(record) {
+  return isRecord(record) && optionalText(record, ['gift']) &&
+    (record.morningRulesSeen == null || typeof record.morningRulesSeen === 'boolean') &&
+    isJournalForm(record.morning, ['present', 'wish', 'priority'], 'quests') &&
+    isJournalForm(record.evening, ['title', 'notes', 'treasure', 'memory'], 'checked');
+}
+
+function isReadableVoyage(voyage) {
+  if (voyage?.version !== 1 || !isRecord(voyage.islands) || !isRecord(voyage.journals)) return false;
+  if (!Object.entries(voyage.journals).every(([date, record]) => isCalendarDate(date) && isJournalRecord(record))) return false;
+  const { step, destination, names, departedOn, week, rules } = voyage;
+  if (week != null && (!isRecord(week) || (week.quests != null &&
+    (!Array.isArray(week.quests) || !week.quests.every(isText))))) return false;
+  if (rules != null && (!Array.isArray(rules) || !rules.every(rule => Array.isArray(rule) && isText(rule[0]) && (rule[1] == null || isText(rule[1]))))) return false;
+  if (!optionalText(voyage, ['present']) || !Object.values(voyage.islands).every(value => value == null || isText(value))) return false;
+  if (destination != null && (!isRecord(destination) || !optionalText(destination, ['name', 'tagline', 'future', 'why']))) return false;
+  if (names != null && (!isRecord(names) || !optionalText(names, ['adventurer', 'fairy']))) return false;
+  if (preparationSteps.includes(step)) return departedOn == null || isCalendarDate(departedOn);
+  if (!isRecord(destination) || !isRecord(names) ||
+    typeof destination.name !== 'string' || typeof names.adventurer !== 'string' ||
+    typeof names.fairy !== 'string') return false;
+  if (namedSteps.includes(step)) return departedOn == null || isCalendarDate(departedOn);
+  return departedSteps.includes(step) && isCalendarDate(departedOn);
+}
+
+export class VoyageReadError extends Error {}
+
 export function readVoyage(storage) {
-  const raw = storage.getItem(storageKey);
-  if (raw === null) return emptyVoyage();
-  const voyage = JSON.parse(raw);
-  if (voyage?.version !== 1 || !voyage.islands || !voyage.journals) {
-    throw new Error('Unsupported voyage data');
+  try {
+    const raw = storage.getItem(storageKey);
+    if (raw === null) return emptyVoyage();
+    const voyage = JSON.parse(raw);
+    if (!isReadableVoyage(voyage)) throw new Error('Unsupported voyage data');
+    return voyage;
+  } catch (cause) {
+    throw new VoyageReadError(cause.message, { cause });
   }
-  return voyage;
 }
 
 export function restartVoyage(storage) {
+  readVoyage(storage);
   const next = emptyVoyage('preparation');
   storage.setItem(storageKey, JSON.stringify(next));
   return next;
