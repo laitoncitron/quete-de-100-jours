@@ -14,8 +14,8 @@ const notice = byId('notice');
 const restartDialog = byId('restart-dialog');
 const restartCancel = byId('restart-cancel');
 const storageRiskMessage = '航海の記録は、今お使いのブラウザに保存されます。別の端末やブラウザには引き継がれません。ブラウザのデータを削除すると、航海の記録が失われることがあります。設定から航海データをJSONファイルに書き出せます。アプリ内での取り込みは準備中です。';
-// Set to false to release the council preview without the DAY 9 preview.
-const dayNinePreviewEnabled = true;
+const firstCopyJournalDay = 9;
+const lastCopyJournalDay = 15;
 const copyOnlyNotice = '入力はアプリに保存されません。画面を離れる前にコピーし、メモなどに貼り付けて残してください。';
 let voyage;
 let refreshMapDate;
@@ -197,6 +197,7 @@ function tiles(items) {
     grid.append(tile);
   }
   app.append(grid);
+  return grid;
 }
 
 function islandList() {
@@ -461,25 +462,47 @@ function councilPreview() {
   actions(button('海図へ戻る', confirmDiscard(map, reflection, ...quests), 'secondary'));
 }
 
-function dayNinePreview() {
-  if (!dayNinePreviewEnabled || voyageDay(voyage.departedOn) < 9) return map();
-  const date = dateForDay(voyage.departedOn, 9);
+function isCopyJournalDay(day) {
+  return day >= firstCopyJournalDay && day <= lastCopyJournalDay;
+}
+
+function copyJournal(day) {
+  if (!isCopyJournalDay(day) || voyageDay(voyage.departedOn) < day) return map();
+  const date = dateForDay(voyage.departedOn, day);
+  const label = 'DAY ' + day;
+  const subtitle = date + ' ／ ' + label;
   const morning = field('朝の航海日誌', '', { placeholder: '今の私、今日やりたいこと' });
   const evening = field('夜の航海日誌', '', { placeholder: '今日を振り返って' });
-  previewPage('航海日誌（コピー用）', date + ' ／ DAY 9', [morning, evening]);
-  actions(button('日誌をコピー', () => showCopyText('DAY 9 の航海日誌',
-    date + ' ／ DAY 9\n\n朝の航海日誌\n' + morning.value() + '\n\n夜の航海日誌\n' + evening.value())));
+  previewPage('航海日誌（コピー用）', subtitle, [morning, evening]);
+  actions(button('日誌をコピー', () => showCopyText(label + ' の航海日誌',
+    subtitle + '\n\n朝の航海日誌\n' + morning.value() + '\n\n夜の航海日誌\n' + evening.value())));
   actions(button('海図へ戻る', confirmDiscard(map, morning, evening), 'secondary'));
 }
 
 function canOpenTodayJournal(day) {
-  return (day >= 2 && day <= lastJournalDay) || (day === 9 && dayNinePreviewEnabled);
+  return (day >= 2 && day <= lastJournalDay) || isCopyJournalDay(day);
 }
 
-function openTodayJournal(openSavedJournal) {
+function openTodayJournal(openSavedJournal, onUnavailable = map) {
   const day = voyageDay(voyage.departedOn);
-  if (!canOpenTodayJournal(day)) return map();
-  return day === 9 ? dayNinePreview() : openSavedJournal(day);
+  if (!canOpenTodayJournal(day)) return onUnavailable();
+  return isCopyJournalDay(day) ? copyJournal(day) : openSavedJournal(day);
+}
+
+function watchVoyageDate(render) {
+  let displayedDate;
+  refreshMapDate = () => {
+    const now = new Date();
+    const today = localDate(now);
+    if (today !== displayedDate) {
+      displayedDate = today;
+      render(voyageDay(voyage.departedOn, today), today);
+    }
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    clearTimeout(mapDateTimer);
+    mapDateTimer = setTimeout(refreshMapDate, midnight.getTime() - now.getTime());
+  };
+  refreshMapDate();
 }
 
 function map() {
@@ -508,9 +531,9 @@ function map() {
       const date = dateForDay(voyage.departedOn, day);
       const record = voyage.journals[date];
       const saved = record?.morning || record?.evening || record?.gift;
-      const preview = day === 9 && dayNinePreviewEnabled;
+      const preview = isCopyJournalDay(day);
       const cell = button('DAY ' + day + (preview ? '（コピー用）' : saved ? ' ✓' : ''),
-        preview ? dayNinePreview : () => journalEntry(day));
+        preview ? () => copyJournal(day) : () => journalEntry(day));
       if (saved) cell.classList.add('saved');
       cells.push({ day, cell });
       grid.append(cell);
@@ -526,45 +549,33 @@ function map() {
     app.append(group);
   }
 
-  let displayedDate;
   let displayedWeek;
-  refreshMapDate = () => {
-    const now = new Date();
-    const today = localDate(now);
-    if (today !== displayedDate) {
-      displayedDate = today;
-      const currentDay = voyageDay(voyage.departedOn, today);
-      dayCount.textContent = 'DAY ' + currentDay + ' / 100';
-      morning.disabled = evening.disabled = !canOpenTodayJournal(currentDay);
-      lockedMessage.hidden = canOpenTodayJournal(currentDay);
-      lockedMessage.textContent = currentDay === 1
-        ? '朝と夜の日誌は、翌日の DAY 2 から開けます。'
-        : '当日の日誌は準備中です。過去の日誌は海図の日付から開けます。';
-      for (const preview of councilPreviews) preview.disabled = !canOpenCouncil(2, currentDay);
-      for (const { day, cell } of cells) {
-        cell.disabled = day === 9 && dayNinePreviewEnabled
-          ? currentDay < 9
-          : !journalAvailable(voyage.departedOn, day, today);
-        cell.classList.toggle('current', day === currentDay);
-        if (day === currentDay) cell.setAttribute('aria-current', 'date');
-        else cell.removeAttribute('aria-current');
-      }
-      const week = Math.max(1, Math.ceil((Math.min(currentDay, 99) - 1) / 7));
-      if (week !== displayedWeek) weeks[week - 1].open = true;
-      displayedWeek = week;
+  watchVoyageDate((currentDay, today) => {
+    dayCount.textContent = 'DAY ' + currentDay + ' / 100';
+    morning.disabled = evening.disabled = !canOpenTodayJournal(currentDay);
+    lockedMessage.hidden = canOpenTodayJournal(currentDay);
+    lockedMessage.textContent = currentDay === 1
+      ? '朝と夜の日誌は、翌日の DAY 2 から開けます。'
+      : '当日の日誌は準備中です。過去の日誌は海図の日付から開けます。';
+    for (const preview of councilPreviews) preview.disabled = !canOpenCouncil(2, currentDay);
+    for (const { day, cell } of cells) {
+      cell.disabled = isCopyJournalDay(day)
+        ? currentDay < day
+        : !journalAvailable(voyage.departedOn, day, today);
+      cell.classList.toggle('current', day === currentDay);
+      if (day === currentDay) cell.setAttribute('aria-current', 'date');
+      else cell.removeAttribute('aria-current');
     }
-    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-    clearTimeout(mapDateTimer);
-    mapDateTimer = setTimeout(refreshMapDate, midnight.getTime() - now.getTime());
-  };
-  refreshMapDate();
+    const week = Math.max(1, Math.ceil((Math.min(currentDay, 99) - 1) / 7));
+    if (week !== displayedWeek) weeks[week - 1].open = true;
+    displayedWeek = week;
+  });
 }
 
 function ship() {
   page('My Ship／私の船', 'あなたと' + voyage.names.fairy + 'の、小さな船。');
-  tiles([
-    ['航海日誌', '✎', canOpenTodayJournal(voyageDay(voyage.departedOn))
-      ? () => openTodayJournal(journalEntry) : null],
+  const grid = tiles([
+    ['航海日誌', '✎', () => openTodayJournal(journalEntry, refreshMapDate)],
     ['7つのルール', '◇', () => {
       page('航海の7つのルール');
       app.append(ruleList());
@@ -577,6 +588,13 @@ function ship() {
     ['宝箱（準備中）', '▣', null],
     ['設定', '⚙', settings]
   ]);
+  const journalTile = grid.firstElementChild;
+  const availability = element('p', '当日の日誌は準備中です。', 'center');
+  grid.before(availability);
+  watchVoyageDate(day => {
+    journalTile.disabled = !canOpenTodayJournal(day);
+    availability.hidden = !journalTile.disabled;
+  });
 }
 
 function exportVoyage() {
