@@ -16,7 +16,7 @@ test('preview maps duplicate and distinct entries without making a current-voyag
   }, archive, () => ids.shift());
   assert.deepEqual(result, {
     expectedGeneration: 4,
-    additions: [{ ...changed, id: 'new-1' }, { ...noSource, id: 'new-2' }],
+    additions: [{ ...changed, id: 'new-1' }, { ...noSource, id: 'new-2', sourceId: 'new-2' }],
     entries: [
       { fileId: copy.id, targetId: existing.id, kind: 'duplicate' },
       { fileId: changed.id, targetId: 'new-1', kind: 'conflict' },
@@ -54,4 +54,17 @@ test('confirmation rejects stale preview and a refreshed plan leaves the current
   const repeated = planVoyageArchiveImport(current, file, () => assert.fail('must not allocate'));
   assert.equal(repeated.entries[0].kind, 'duplicate');
   assert.deepEqual(repeated.additions, []);
+});
+
+test('identity assigned to an unidentified import survives export without treating the original file as identified', () => {
+  const archive = { currentId: null, voyages: [noSource] };
+  const first = planVoyageArchiveImport({ generation: 0, voyages: [] }, archive, () => 'restored');
+  const snapshot = { generation: 1, voyages: first.additions };
+  const backup = { currentId: 'restored', voyages: first.additions };
+  const repeatedBackup = planVoyageArchiveImport(snapshot, backup, () => assert.fail('must not allocate'));
+  assert.deepEqual(repeatedBackup.additions, []);
+  assert.equal(repeatedBackup.suggestedCurrentId, 'restored');
+  const repeatedOriginal = planVoyageArchiveImport(snapshot, archive, () => 'separate');
+  assert.equal(repeatedOriginal.entries[0].kind, 'unidentified');
+  assert.equal(repeatedOriginal.additions[0].sourceId, 'separate');
 });

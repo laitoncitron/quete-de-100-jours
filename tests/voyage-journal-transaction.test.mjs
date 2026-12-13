@@ -26,3 +26,16 @@ test('journal transaction rejects a changed or protected voyage, invalid dates, 
   assert.throws(() => prepareJournalSave(snap, { ...request, date: '2026-02-30' }), /contents/);
   assert.throws(() => prepareJournalSave(snap, { ...request, value: { wish: 4 } }), /contents/);
 });
+
+test('known fields can change but unknown fields inside both journal sections survive', () => {
+  const data = structuredClone(old);
+  data.journals[date].morning = { wish: '以前', future: { values: [null, 3] } };
+  data.journals[date].evening.future = ['保持'];
+  const base = { ...snap, voyages: [{ id: snap.currentId, data }] };
+  const morning = prepareJournalSave(base, request).replacement.data;
+  const evening = prepareJournalSave({ ...base, voyages: [{ id: snap.currentId, data: morning }] },
+    { ...request, section: 'evening', value: { title: '更新' } }).replacement.data;
+  assert.deepEqual(evening.journals[date].morning, { wish: '一言', future: { values: [null, 3] } });
+  assert.deepEqual(evening.journals[date].evening, { title: '更新', future: ['保持'] });
+  assert.throws(() => prepareJournalSave(base, { ...request, value: { future: '上書き' } }), TypeError);
+});

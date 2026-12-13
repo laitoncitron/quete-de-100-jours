@@ -7,6 +7,7 @@ const file = byId('file');
 const status = byId('status');
 const section = byId('preview');
 const current = byId('current');
+const confirm = byId('confirm');
 let store;
 let archive;
 let preview;
@@ -47,8 +48,26 @@ async function renderPreview() {
     current.value = preview.suggestedCurrentId ?? (count === 1 ? preview.additions[0].id : '');
     current.options[0].textContent = '現在にする航海を選ぶ';
   }
+  confirm.hidden = count === 0;
+  confirm.textContent = count === 0 ? '現在の航海を切り替える' : '取り込む';
+  if (count === 0) {
+    await commitImport(store, preview, undefined, operationId);
+    if (skipped === 0) {
+      resetPreview();
+      file.value = '';
+      status.textContent = '取り込める航海がありません。現在の記録は変更されていません。';
+      return;
+    }
+    status.textContent = 'すべての航海が登録済みです。新しく追加する記録はありません。';
+  }
   section.hidden = false;
 }
+
+current.onchange = () => {
+  if (preview?.additions.length === 0) {
+    confirm.hidden = !current.value || current.value === preview.currentId;
+  }
+};
 
 file.onchange = async () => {
   resetPreview();
@@ -59,12 +78,6 @@ file.onchange = async () => {
     archive = parseImportFile(await file.files[0].text());
     store ??= await openVoyageStore(indexedDB);
     await renderPreview();
-    if (!preview.additions.length && !preview.entries.length) {
-      await commitImport(store, preview, undefined, operationId);
-      resetPreview();
-      file.value = '';
-      status.textContent = '取り込める航海がありません。現在の記録は変更されていません。';
-    }
   } catch {
     resetPreview();
     file.value = '';
@@ -80,7 +93,8 @@ byId('cancel').onclick = () => {
   status.textContent = '取り込みを取り消しました。';
 };
 
-byId('confirm').onclick = async () => {
+confirm.onclick = async () => {
+  if (!preview || confirm.hidden) return;
   const selected = current.value || undefined;
   if (preview.existingVoyages.length === 0 && preview.additions.length && !selected) {
     status.textContent = '現在にする航海を選んでください。';
@@ -102,7 +116,9 @@ byId('confirm').onclick = async () => {
       section.hidden = true;
       try {
         await renderPreview();
-        status.textContent = '保存状態が変わりました。内容と現在航海の指定を確認し直してください。';
+        if (preview?.additions.length) {
+          status.textContent = '保存状態が変わりました。内容と現在航海の指定を確認し直してください。';
+        }
       } catch {
         status.textContent = '保存状態を確認できません。現在の記録は表示を更新せず保護しています。';
       }

@@ -48,8 +48,11 @@ test('file selection, cancel, confirmation, deduplication and explicit switch pr
 
   await chooser.setInputFiles(second);
   await expect(page.getByText('追加 0 件、登録済み 1 件')).toBeVisible();
+  await expect(status).toContainText('すべての航海が登録済みです');
+  await expect(confirm).toBeHidden();
+  expect(await readStore(page)).toEqual(restored);
   await page.getByLabel('取り込み後の現在航海').selectOption({ label: '架空の島B' });
-  await confirm.click();
+  await page.getByRole('button', { name: '現在の航海を切り替える' }).click();
   await expect(status).toContainText('追加 0 件。現在の航海：架空の島B');
   expect((await readStore(page)).voyages).toEqual(restored.voyages);
   expect(await page.evaluate(() => localStorage.getItem('quete-de-100-jours'))).toBe(raw);
@@ -91,6 +94,13 @@ test('invalid archives leave IDB unchanged and a legal v1 preparation file can b
   await page.getByRole('button', { name: '取り込む' }).click();
   await expect(status).toContainText('追加 1 件。現在の航海：架空の島A');
   expect((await readStore(page)).voyages[0].data).toEqual(legacy);
+  const before = await readStore(page);
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: '新版の全航海を書き出す' }).click();
+  const buffer = await readFile(await (await download).path());
+  await chooser.setInputFiles({ name: 'legacy-backup.json', mimeType: 'application/json', buffer });
+  await expect(status).toContainText('すべての航海が登録済みです');
+  expect(await readStore(page)).toEqual(before);
 });
 
 test('download contains all stored voyages and the active ID, and can restore into a fresh store', async ({ browser, page }) => {
@@ -193,7 +203,7 @@ test('normal journal saves one line in the restored voyage and retains a stale d
   await other.goto(origin + '/import-preview.html');
   await other.getByLabel('航海データのJSON').setInputFiles(fixtureFile([b], 'b'));
   await other.getByLabel('取り込み後の現在航海').selectOption({ label: '架空B' });
-  await other.getByRole('button', { name: '取り込む' }).click();
+  await other.getByRole('button', { name: '現在の航海を切り替える' }).click();
   await expect(other.getByRole('status')).toContainText('現在の航海：架空B');
   const switched = await readStore(other);
 
@@ -205,4 +215,42 @@ test('normal journal saves one line in the restored voyage and retains a stale d
   await page.locator('#home').click();
   // The dirty input check protects navigation until the user accepts discarding it.
   await expect(title).toBeVisible();
+});
+
+test('the regular morning and evening forms retain nested unknown fields in a downloaded archive', async ({ page }) => {
+  await page.goto(origin + '/import-preview.html');
+  const [departedOn, today] = await page.evaluate(() => [1, 0].map(offset => {
+    const now = new Date();
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+  }));
+  const entry = makeEntry('a', '架空A');
+  const morningExtra = { list: [null, '架空'] };
+  const eveningExtra = [true, { detail: '架空' }];
+  Object.assign(entry.data, { step: 'map', departedOn, names: { adventurer: '架空', fairy: '架空' },
+    journals: { [today]: { morningRulesSeen: true, morning: { future: morningExtra }, evening: { future: eveningExtra } } } });
+  await page.getByLabel('航海データのJSON').setInputFiles(fixtureFile([entry], 'a'));
+  await page.getByRole('button', { name: '取り込む' }).click();
+  await expect(page.getByRole('status')).toContainText('現在の航海：架空A');
+  await page.getByRole('link', { name: '新版の航海を開く' }).click();
+  await page.getByRole('button', { name: '朝の航海日誌', exact: true }).click();
+  await page.getByLabel('今の私', { exact: true }).fill('朝の更新');
+  await page.getByRole('button', { name: '日誌を保存する' }).click();
+  await expect(page.locator('#notice')).toContainText('保存しました');
+  await page.getByRole('button', { name: '海図へ', exact: true }).click();
+  await page.getByRole('button', { name: '夜の航海日誌', exact: true }).click();
+  await page.getByLabel('今日のタイトル').fill('夜の更新');
+  await page.getByRole('button', { name: '日誌を保存する' }).click();
+  await expect(page.locator('#notice')).toContainText('保存しました');
+  await page.goto(origin + '/import-preview.html');
+  const downloaded = page.waitForEvent('download');
+  await page.getByRole('button', { name: '新版の全航海を書き出す' }).click();
+  const archive = JSON.parse(await readFile(await (await downloaded).path(), 'utf8'));
+  const { morning, evening } = archive.voyages[0].data.journals[today];
+  expect(morning).toMatchObject({ present: '朝の更新', future: morningExtra });
+  expect(evening).toMatchObject({ title: '夜の更新', future: eveningExtra });
+  const before = await readStore(page);
+  await page.getByLabel('航海データのJSON').setInputFiles(fixtureFile(archive.voyages, archive.currentId));
+  await expect(page.getByRole('status')).toContainText('すべての航海が登録済みです');
+  expect(await readStore(page)).toEqual(before);
 });

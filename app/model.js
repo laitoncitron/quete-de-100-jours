@@ -98,12 +98,25 @@ export function updateVoyage(storage, update) {
   return next;
 }
 
+const journalEditableFields = {
+  morning: new Set(['body', 'mind', 'present', 'wish', 'quests', 'priority']),
+  evening: new Set(['body', 'mind', 'checked', 'notes', 'treasure', 'memory', 'title'])
+};
+
 export function withJournal(voyage, date, section, value) {
+  const day = voyage.journals[date];
+  if (section === 'morning' || section === 'evening') {
+    if (!isRecord(value) || (day?.[section] != null && !isRecord(day[section])) ||
+        Object.keys(value).some(key => !journalEditableFields[section].has(key))) {
+      throw new TypeError('Invalid journal section');
+    }
+    value = { ...day?.[section], ...value };
+  }
   return {
     ...voyage,
     journals: {
       ...voyage.journals,
-      [date]: { ...voyage.journals[date], [section]: value }
+      [date]: { ...day, [section]: value }
     }
   };
 }

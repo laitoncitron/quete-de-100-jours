@@ -24,7 +24,7 @@ export function planVoyageArchiveImport(snapshot, archive, allocateId) {
       throw new TypeError('Could not allocate a unique voyage ID');
     }
     allocated.add(id);
-    additions.push({ ...voyage, id });
+    additions.push({ ...voyage, id, sourceId: voyage.sourceId ?? id });
     return { fileId: voyage.id, targetId: id, kind: outcome.kind };
   });
 
