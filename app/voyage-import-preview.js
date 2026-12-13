@@ -1,0 +1,39 @@
+import { isReadableVoyage } from './model.js';
+import { parseVoyageImportJson } from './voyage-import-json.js';
+import { planVoyageArchiveImport } from './voyage-import-plan.js';
+import { validateArchiveEnvelope } from './voyage-import-v2.js';
+
+export function parseImportFile(source) {
+  const parsed = parseVoyageImportJson(source);
+  if (isReadableVoyage(parsed)) {
+    return { currentId: null, voyages: [{ id: 'legacy-file', data: parsed }] };
+  }
+
+  const archive = validateArchiveEnvelope(parsed);
+  for (const voyage of archive.voyages) {
+    if (!isReadableVoyage(voyage.data) ||
+        (Object.hasOwn(voyage, 'sourceId') &&
+          (typeof voyage.sourceId !== 'string' || !voyage.sourceId.trim()))) {
+      throw new TypeError('Invalid voyage contents');
+    }
+  }
+  return archive;
+}
+
+export async function previewImport(store, archive, allocateId = () => crypto.randomUUID()) {
+  const snapshot = await store.read();
+  const plan = planVoyageArchiveImport(snapshot, archive, allocateId);
+  return { ...plan, existingVoyages: snapshot.voyages, currentId: snapshot.currentId };
+}
+
+export function commitImport(store, preview, requestedCurrent, operationId) {
+  const available = [...preview.existingVoyages, ...preview.additions];
+  if (requestedCurrent !== undefined && !available.some(voyage => voyage.id === requestedCurrent)) {
+    throw new TypeError('Invalid current voyage selection');
+  }
+  const plan = { expectedGeneration: preview.expectedGeneration, additions: preview.additions, operationId };
+  if (requestedCurrent !== undefined && requestedCurrent !== preview.currentId) {
+    plan.currentId = requestedCurrent;
+  }
+  return store.commit(plan);
+}

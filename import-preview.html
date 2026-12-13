@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>航海データの取り込み確認</title>
+<link rel="stylesheet" href="./app/style.css">
+<main>
+  <h1>航海データの取り込み確認</h1>
+  <p><a href="./?storage=v2">新版の航海を開く</a></p>
+  <p>試験用。架空のJSONファイルを選択してください。元ファイルと旧版の記録は保管してください。</p>
+  <label>航海データのJSON<input id="file" type="file" accept=".json,application/json"></label>
+  <button type="button" id="export">新版の全航海を書き出す</button>
+  <p id="status" role="status" aria-live="polite"></p>
+  <section id="preview" hidden>
+    <h2>取り込み内容</h2>
+    <p id="counts"></p>
+    <ul id="records"></ul>
+    <label>取り込み後の現在航海<select id="current"></select></label>
+    <button type="button" id="confirm">取り込む</button>
+    <button type="button" id="cancel">取り消す</button>
+  </section>
+</main>
+<script type="module" src="./app/voyage-import-page.js"></script>
+</html>

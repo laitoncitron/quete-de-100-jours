@@ -53,7 +53,7 @@ function isJournalRecord(record) {
     isJournalForm(record.evening, ['title', 'notes', 'treasure', 'memory'], 'checked');
 }
 
-function isReadableVoyage(voyage) {
+export function isReadableVoyage(voyage) {
   if (voyage?.version !== 1 || !isRecord(voyage.islands) || !isRecord(voyage.journals)) return false;
   if (!Object.entries(voyage.journals).every(([date, record]) => isCalendarDate(date) && isJournalRecord(record))) return false;
   const { step, destination, names, departedOn, week, rules } = voyage;

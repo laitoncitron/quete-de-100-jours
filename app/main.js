@@ -1,9 +1,10 @@
 import { islands, rules, fairyName } from './content.js';
-import { dateForDay, localDate, voyageDay, journalAvailable, readVoyage, restartVoyage, updateVoyage, withJournal, lastJournalDay, storageKey, VoyageReadError } from './model.js';
+import { dateForDay, localDate, voyageDay, journalAvailable, readVoyage, restartVoyage, updateVoyage, withJournal, lastJournalDay, storageKey, VoyageReadError, isReadableVoyage } from './model.js';
 import { buildPrompt } from './prompt-builder.js';
 import { routeFormats } from './prompts.js';
 import { canOpenCouncil, previousCouncilWeek } from './council.js';
 import { celebrate } from './celebration.js';
+import { openVoyageStore, VoyageStoreConflict } from './voyage-store.js';
 
 const byId = id => document.getElementById(id);
 const app = byId('app');
@@ -17,6 +18,11 @@ const storageRiskMessage = '航海の記録は、今お使いのブラウザに�
 // Set to false to release the council preview without the DAY 9 preview.
 const dayNinePreviewEnabled = true;
 const copyOnlyNotice = '入力はアプリに保存されません。画面を離れる前にコピーし、メモなどに貼り付けて残してください。';
+const useNewStorage = new URLSearchParams(location.search).get('storage') === 'v2';
+let voyageStore;
+let activeSnapshot;
+let pendingSave;
+let saving = false;
 let voyage;
 let voyageReadFailed = false;
 let refreshMapDate;
@@ -97,7 +103,7 @@ function protectVoyage() {
 }
 
 function runVoyageAction(action) {
-  if (voyageReadFailed) return;
+  if (voyageReadFailed || saving) return;
   try {
     action();
   } catch {
@@ -107,6 +113,7 @@ function runVoyageAction(action) {
 
 function save(update, next, { showConfirmation = false } = {}) {
   if (voyageReadFailed) return false;
+  if (useNewStorage) return saveToNewStore(update, next, showConfirmation);
   try {
     voyage = updateVoyage(localStorage, update);
   } catch (error) {
@@ -124,6 +131,35 @@ function save(update, next, { showConfirmation = false } = {}) {
   return true;
 }
 
+async function saveToNewStore(update, next, showConfirmation) {
+  if (saving) return false;
+  saving = true;
+  try {
+    const data = update(voyage);
+    if (!isReadableVoyage(data)) throw new TypeError('Invalid voyage data');
+    const fingerprint = JSON.stringify(data);
+    const operationId = pendingSave?.fingerprint === fingerprint
+      ? pendingSave.operationId : crypto.randomUUID();
+    pendingSave = { fingerprint, operationId };
+    const { currentId, generation } = activeSnapshot;
+    await voyageStore.commit({ operationId, expectedGeneration: generation, additions: [],
+      replacement: { id: currentId, data } });
+    activeSnapshot = { ...activeSnapshot, generation: generation + 1 };
+    voyage = data;
+    pendingSave = undefined;
+    next?.();
+    if (showConfirmation) notice.textContent = '保存しました。別のブラウザには保存されません。';
+    return true;
+  } catch (error) {
+    notice.textContent = error instanceof VoyageStoreConflict
+      ? '保存先が変更されたか確認中です。入力を手元に控え、再読み込みして最新の航海を確認してください。'
+      : '保存結果を確認できませんでした。入力を保持しています。同じ内容で再試行できます。';
+    return false;
+  } finally {
+    saving = false;
+  }
+}
+
 function patch(values, next) {
   return save(current => ({ ...current, ...values }), next);
 }
@@ -133,7 +169,7 @@ function advance(step, values = {}) {
 }
 
 byId('restart').onclick = () => {
-  if (voyageReadFailed) return;
+  if (voyageReadFailed || useNewStorage) return;
   const departed = Boolean(voyage?.departedOn);
   byId('restart-title').textContent = departed
     ? '現在の航海を終了して、新しく始めますか？'
@@ -148,7 +184,7 @@ byId('restart').onclick = () => {
 restartCancel.onclick = () => restartDialog.close();
 byId('restart-confirm').onclick = () => {
   restartDialog.close();
-  if (voyageReadFailed) return;
+  if (voyageReadFailed || useNewStorage) return;
   try {
     voyage = restartVoyage(localStorage);
   } catch (error) {
@@ -640,6 +676,11 @@ function exportVoyage() {
 
 function settings() {
   page('設定');
+  if (useNewStorage) {
+    app.append(element('p', '新版の航海はこのブラウザに保存されます。', 'panel'));
+    actions(button('航海データの取り込み・書き出し', () => { location.href = './import-preview.html'; }));
+    return;
+  }
   app.append(element('p', storageRiskMessage, 'panel'));
   actions(button('航海データを書き出す（JSON）', exportVoyage, 'secondary'),
     button('データのインプット（準備中）', null, 'secondary'));
@@ -663,10 +704,10 @@ function openMorning(day) {
   }
   page('航海の7つのルール', 'DAY ' + day + ' / 100');
   app.append(ruleList());
-  actions(button('朝の航海日誌へ', () => {
+  actions(button('朝の航海日誌へ', async () => {
     // The rules screen is also usable if browser storage is temporarily unavailable.
-    if (!save(current => withJournal(current, date, 'morningRulesSeen', true), () => journal('morning', day))) {
-      if (voyageReadFailed) return;
+    if (!await save(current => withJournal(current, date, 'morningRulesSeen', true), () => journal('morning', day))) {
+      if (voyageReadFailed || useNewStorage) return;
       journal('morning', day);
       notice.textContent = 'ルールの確認を保存できませんでした。日誌の保存時にもう一度お試しください。';
     }
@@ -713,7 +754,7 @@ function journal(kind, day) {
   let gift;
   let savedGift = record.gift ?? '';
   function move(next) {
-    if (voyageReadFailed) {
+    if (voyageReadFailed || saving) {
       select.value = day;
       return;
     }
@@ -845,8 +886,24 @@ document.addEventListener('visibilitychange', () => {
 });
 
 try {
-  voyage = readVoyage(localStorage);
-  resume();
+  if (useNewStorage) {
+    byId('restart').disabled = true;
+    voyageStore = await openVoyageStore(indexedDB);
+    activeSnapshot = await voyageStore.read();
+    if (activeSnapshot.verificationPending) throw new VoyageReadError('Verification pending');
+    const active = activeSnapshot.voyages.find(item => item.id === activeSnapshot.currentId);
+    if (!active) {
+      page('新版の航海を選んでください');
+      actions(button('航海データの取り込み', () => { location.href = './import-preview.html'; }));
+    } else {
+      if (!isReadableVoyage(active.data)) throw new VoyageReadError('Unsupported voyage data');
+      voyage = active.data;
+      resume();
+    }
+  } else {
+    voyage = readVoyage(localStorage);
+    resume();
+  }
 } catch {
   voyage = undefined;
   page('航海を読み込めませんでした');
