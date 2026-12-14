@@ -1,6 +1,8 @@
 import { classifyVoyageImport } from './voyage-import-match.js';
 import { same } from './voyage-store.js';
 
+export class VoyageProvenanceConflict extends TypeError {}
+
 function contentOf({ id, sourceId, recordId, sourceRecordId, ...record }) {
   return record;
 }
@@ -39,7 +41,9 @@ export function planVoyageArchiveImport(snapshot, archive, allocateId) {
       knownImports.push({ id: voyage.id, sourceId: voyage.sourceId, record });
     }
     const exact = byRecordId.get(voyage.recordId);
-    if (exact && exact.sourceId !== voyage.sourceId) throw new TypeError('Conflicting voyage record identity');
+    if (exact && (exact.sourceId !== voyage.sourceId || exact.sourceRecordId !== voyage.sourceRecordId)) {
+      throw new VoyageProvenanceConflict('Conflicting voyage record identity');
+    }
     const forks = voyage.recordId ? existing.filter(item =>
       item.sourceId === voyage.sourceId && item.sourceRecordId === voyage.recordId && same(item.record, record)) : [];
     const exactMatch = exact && same(exact.record, record);

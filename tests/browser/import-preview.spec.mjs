@@ -302,9 +302,28 @@ test('two records with the same origin remain distinct after their contents conv
   }
 });
 
+test('a conflicting parent on the same record ID rejects the entire file without writes', async ({ page }) => {
+  const entry = { ...makeEntry('a', '架空A'), recordId: 'record', sourceRecordId: 'parent' };
+  await page.goto(origin + '/import-preview.html');
+  await page.evaluate(raw => localStorage.setItem('quete-de-100-jours', raw), raw);
+  const picker = page.getByLabel('航海データのJSON');
+  const confirm = page.getByRole('button', { name: '取り込む' });
+  const status = page.getByRole('status');
+  await picker.setInputFiles(fixtureFile([entry], 'a'));
+  await confirm.click();
+  await expect(status).toContainText('現在の航海：架空A');
+  const before = await readStore(page);
+
+  const conflicting = { ...entry, sourceRecordId: 'other' };
+  await picker.setInputFiles(fixtureFile([makeEntry('b', '架空B'), conflicting], 'b'));
+  await expect(status).toContainText('同じ記録IDの取り込み元を確認できませんでした');
+  await expect(confirm).toBeHidden();
+  expect(await readStore(page)).toEqual(before);
+  expect(await page.evaluate(() => localStorage.getItem('quete-de-100-jours'))).toBe(raw);
+});
 test('council 2 opens on DAY 8 and its policy follows only the second week; journal saves preserve other records', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-14T12:00:00'));
-  const entry = makeEntry('main', '架空の島');
+  const entry = { ...makeEntry('main', '架空の島'), recordId: 'record-main', sourceRecordId: 'parent-main' };
   Object.assign(entry.data, {
     step: 'map', departedOn: '2026-12-07', names: { adventurer: '架空', fairy: '架空' },
     week: { quests: ['第1週の方針'] },
@@ -375,4 +394,22 @@ test('council 2 opens on DAY 8 and its policy follows only the second week; jour
   expect(final.voyages.find(voyage => voyage.id !== final.currentId))
     .toEqual(initial.voyages.find(voyage => voyage.id !== initial.currentId));
   expect(await page.evaluate(() => localStorage.getItem('quete-de-100-jours'))).toBe(raw);
+
+  await page.goto(origin + '/import-preview.html');
+  const downloaded = page.waitForEvent('download');
+  await page.locator('#export').click();
+  const archive = JSON.parse(await readFile(await (await downloaded).path(), 'utf8'));
+  expect(archive.currentId).toBe(final.currentId);
+  expect(archive.voyages).toEqual(final.voyages);
+  const current = archive.voyages.find(voyage => voyage.id === archive.currentId);
+  expect(current.sourceRecordId).toBe('parent-main');
+  const file = page.getByLabel('航海データのJSON');
+  const status = page.getByRole('status');
+  await file.setInputFiles(fixtureFile(archive.voyages, archive.currentId));
+  await expect(status).toContainText('すべての航海が登録済みです');
+  expect(await readStore(page)).toEqual(final);
+  current.sourceRecordId = 'wrong-parent';
+  await file.setInputFiles(fixtureFile(archive.voyages, archive.currentId));
+  await expect(status).toContainText('同じ記録IDの取り込み元を確認できませんでした');
+  expect(await readStore(page)).toEqual(final);
 });

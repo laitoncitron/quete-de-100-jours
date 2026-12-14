@@ -1,3 +1,4 @@
+import { VoyageProvenanceConflict } from './voyage-import-plan.js';
 import { commitImport, parseImportFile, previewImport } from './voyage-import-preview.js';
 import { writeVoyageArchiveEnvelope } from './voyage-import-v2.js';
 import { openVoyageStore, VoyageStoreConflict } from './voyage-store.js';
@@ -78,10 +79,12 @@ file.onchange = async () => {
     archive = parseImportFile(await file.files[0].text());
     store ??= await openVoyageStore(indexedDB);
     await renderPreview();
-  } catch {
+  } catch (error) {
     resetPreview();
     file.value = '';
-    status.textContent = 'ファイルを検証できないか、保存状態を確認できませんでした。記録は更新していません。';
+    status.textContent = error instanceof VoyageProvenanceConflict
+      ? '同じ記録IDの取り込み元を確認できませんでした。記録は更新していません。'
+      : 'ファイルを検証できないか、保存状態を確認できませんでした。記録は更新していません。';
   } finally {
     setBusy(false);
   }
