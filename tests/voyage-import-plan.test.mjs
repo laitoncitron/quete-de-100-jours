@@ -16,7 +16,7 @@ test('preview maps duplicate and distinct entries without making a current-voyag
   }, archive, () => ids.shift());
   assert.deepEqual(result, {
     expectedGeneration: 4,
-    additions: [{ ...changed, id: 'new-1' }, { ...noSource, id: 'new-2', sourceId: 'new-2' }],
+    additions: [{ ...changed, id: 'new-1', recordId: 'new-1' }, { ...noSource, id: 'new-2', sourceId: 'new-2', recordId: 'new-2' }],
     entries: [
       { fileId: copy.id, targetId: existing.id, kind: 'duplicate' },
       { fileId: changed.id, targetId: 'new-1', kind: 'conflict' },
@@ -50,7 +50,7 @@ test('confirmation rejects stale preview and a refreshed plan leaves the current
   }), 'applied');
   const current = await store.read();
   assert.equal(current.currentId, existing.id);
-  assert.deepEqual(current.voyages.at(-1), { ...changed, id: 'planned' });
+  assert.deepEqual(current.voyages.at(-1), { ...changed, id: 'planned', recordId: 'planned' });
   const repeated = planVoyageArchiveImport(current, file, () => assert.fail('must not allocate'));
   assert.equal(repeated.entries[0].kind, 'duplicate');
   assert.deepEqual(repeated.additions, []);
@@ -82,4 +82,36 @@ test('identical known provenance cannot silently add more ambiguous records', ()
     { currentId: null, voyages: [existing, copy] }, () => 'new'), /Ambiguous/);
   assert.throws(() => planVoyageArchiveImport({ generation: 0, voyages: [existing, copy] },
     { currentId: null, voyages: [copy] }, () => 'new'), /Ambiguous/);
+});
+
+test('distinct records that later converge are matched one-to-one after export', () => {
+  const ids = ['a', 'b'];
+  const first = planVoyageArchiveImport({ generation: 0, voyages: [] },
+    { currentId: changed.id, voyages: [existing, changed] }, () => ids.shift());
+  const converged = first.additions.map(voyage => ({ ...voyage, data: existing.data, future: existing.future }));
+  const file = { currentId: 'b', voyages: converged };
+
+  const sameStore = planVoyageArchiveImport({ generation: 1, voyages: converged }, file,
+    () => assert.fail('must not allocate'));
+  assert.deepEqual(sameStore.additions, []);
+  assert.equal(sameStore.suggestedCurrentId, 'b');
+  const newIds = ['new-a', 'new-b'];
+  const fresh = planVoyageArchiveImport({ generation: 0, voyages: [] }, file, () => newIds.shift());
+  assert.deepEqual(fresh.additions.map(v => [v.id, v.recordId]), [['new-a', 'a'], ['new-b', 'b']]);
+  assert.equal(fresh.suggestedCurrentId, 'new-b');
+  const repeated = planVoyageArchiveImport({ generation: 1, voyages: fresh.additions }, file,
+    () => assert.fail('must not allocate'));
+  assert.deepEqual(repeated.additions, []);
+});
+
+test('an edited file with the same record identity creates one separate record and resolves on repeat', () => {
+  const base = { ...existing, recordId: 'record-1' };
+  const variant = { ...base, id: 'file', data: { note: '別内容' } };
+  const file = { currentId: 'file', voyages: [variant] };
+  const first = planVoyageArchiveImport({ generation: 0, voyages: [base] }, file, () => 'branch');
+  assert.deepEqual(first.additions, [{ ...variant, id: 'branch', recordId: 'branch', sourceRecordId: 'record-1' }]);
+  const repeated = planVoyageArchiveImport({ generation: 1, voyages: [base, ...first.additions] },
+    file, () => assert.fail('must not allocate again'));
+  assert.deepEqual(repeated.additions, []);
+  assert.equal(repeated.suggestedCurrentId, 'branch');
 });

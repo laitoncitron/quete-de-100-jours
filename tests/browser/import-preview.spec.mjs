@@ -256,3 +256,48 @@ test('the regular morning and evening forms retain nested unknown fields in a do
   await expect(page.getByRole('status')).toContainText('すべての航海が登録済みです');
   expect(await readStore(page)).toEqual(before);
 });
+
+test('two records with the same origin remain distinct after their contents converge and a backup is restored', async ({ page, browser }) => {
+  await page.goto(origin + '/import-preview.html');
+  const a = makeEntry('a', '架空A');
+  const b = { ...makeEntry('b', '架空B'), sourceId: a.sourceId };
+  const chooser = page.getByLabel('航海データのJSON');
+  await chooser.setInputFiles(fixtureFile([a, b], 'a'));
+  await page.getByRole('button', { name: '取り込む' }).click();
+  await expect(page.getByRole('status')).toContainText('現在の航海：架空A');
+  const initial = await readStore(page);
+  await page.evaluate(async ({ id, generation, data }) => {
+    const { openVoyageStore } = await import('/app/voyage-store.js');
+    const store = await openVoyageStore(indexedDB);
+    try {
+      await store.commit({ operationId: 'converge', expectedGeneration: generation, additions: [],
+        replacement: { id, data } });
+    } finally { store.close(); }
+  }, { id: initial.currentId, generation: initial.generation, data: b.data });
+  const converged = await readStore(page);
+  const done = page.waitForEvent('download');
+  await page.getByRole('button', { name: '新版の全航海を書き出す' }).click();
+  const buffer = await readFile(await (await done).path());
+  const backup = { name: 'backup.json', mimeType: 'application/json', buffer };
+  await chooser.setInputFiles(backup);
+  await expect(page.getByRole('status')).toContainText('すべての航海が登録済みです');
+  expect(await readStore(page)).toEqual(converged);
+
+  const clean = await browser.newContext();
+  try {
+    const restore = await clean.newPage();
+    await restore.goto(origin + '/import-preview.html');
+    await restore.getByLabel('航海データのJSON').setInputFiles(backup);
+    await restore.getByRole('button', { name: '取り込む' }).click();
+    await expect(restore.getByRole('status')).toContainText('追加 2 件');
+    const restored = await readStore(restore);
+    expect(restored.voyages.map(v => v.recordId)).toEqual(converged.voyages.map(v => v.recordId));
+    const beforeId = converged.voyages.find(v => v.id === converged.currentId).recordId;
+    expect(restored.voyages.find(v => v.id === restored.currentId).recordId).toBe(beforeId);
+    await restore.getByLabel('航海データのJSON').setInputFiles(backup);
+    await expect(restore.getByRole('status')).toContainText('すべての航海が登録済みです');
+    expect(await readStore(restore)).toEqual(restored);
+  } finally {
+    await clean.close();
+  }
+});

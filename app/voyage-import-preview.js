@@ -13,7 +13,12 @@ export function parseImportFile(source) {
   for (const voyage of archive.voyages) {
     if (!isReadableVoyage(voyage.data) ||
         (Object.hasOwn(voyage, 'sourceId') &&
-          (typeof voyage.sourceId !== 'string' || !voyage.sourceId.trim()))) {
+          (typeof voyage.sourceId !== 'string' || !voyage.sourceId.trim())) ||
+        (Object.hasOwn(voyage, 'recordId') &&
+          (!voyage.sourceId || typeof voyage.recordId !== 'string' || !voyage.recordId.trim())) ||
+        (Object.hasOwn(voyage, 'sourceRecordId') && (!voyage.recordId ||
+          typeof voyage.sourceRecordId !== 'string' || !voyage.sourceRecordId.trim() ||
+          voyage.sourceRecordId === voyage.recordId))) {
       throw new TypeError('Invalid voyage contents');
     }
   }
