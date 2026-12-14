@@ -2,7 +2,8 @@ import { islands, rules, fairyName } from './content.js';
 import { dateForDay, localDate, voyageDay, journalAvailable, readVoyage, restartVoyage, updateVoyage, withJournal, lastJournalDay, storageKey, VoyageReadError, isReadableVoyage, journalFormChanges } from './model.js';
 import { buildPrompt } from './prompt-builder.js';
 import { routeFormats } from './prompts.js';
-import { canOpenCouncil, previousCouncilWeek } from './council.js';
+import { canOpenCouncil, councilPeriod, previousCouncilWeek } from './council.js';
+import { confirmedQuestsForJournal, withSecondCouncil } from './voyage-council-transaction.js';
 import { celebrate } from './celebration.js';
 import { openVoyageStore, VoyageStoreConflict } from './voyage-store.js';
 
@@ -19,6 +20,8 @@ const storageRiskMessage = '航海の記録は、今お使いのブラウザに�
 const dayNinePreviewEnabled = true;
 const copyOnlyNotice = '入力はアプリに保存されません。画面を離れる前にコピーし、メモなどに貼り付けて残してください。';
 const useNewStorage = new URLSearchParams(location.search).get('storage') === 'v2';
+const latestJournalDay = useNewStorage ? councilPeriod(2).lastDay : lastJournalDay;
+const showsDayNinePreview = !useNewStorage && dayNinePreviewEnabled;
 let voyageStore;
 let activeSnapshot;
 let pendingSave;
@@ -504,10 +507,20 @@ function previewPage(title, subtitle, fields) {
 
 function councilPreview() {
   if (!canOpenCouncil(2, voyageDay(voyage.departedOn))) return map();
-  const reflection = field('どんな一週間でしたか？');
-  const quests = threeFields('次週の方針', [], '大切にしたいこと・やりたいこと');
+  const saved = useNewStorage ? voyage.councils?.[2] : undefined;
+  const savedQuests = useNewStorage ? confirmedQuestsForJournal(voyage, 9) : [];
+  const reflection = field('どんな一週間でしたか？', typeof saved?.reflection === 'string' ? saved.reflection : '');
+  const quests = threeFields('次週の方針', savedQuests, '大切にしたいこと・やりたいこと');
   const previous = previousCouncilWeek(2, voyage.departedOn, voyage.journals, voyage.week?.quests);
-  previewPage('第2回 航路会議（プレビュー）', 'DAY 9–15', [reflection, ...quests]);
+  const fields = [reflection, ...quests];
+  if (useNewStorage) {
+    page('第2回 航路会議', 'DAY 9–15');
+    const leave = confirmDiscard(ship, ...fields);
+    home.onclick = () => runVoyageAction(leave);
+    app.append(...fields.map(field => field.wrapper));
+  } else {
+    previewPage('第2回 航路会議（プレビュー）', 'DAY 9–15', fields);
+  }
   const records = previous.entries.map(({ day, date, morning, evening }) =>
     disclosure('DAY ' + day + '　' + date, ...[
       ['朝', morning && [morning.present, morning.wish, ...(morning.quests ?? []), morning.priority]],
@@ -518,6 +531,28 @@ function councilPreview() {
     ...previous.quests.map(quest => element('p', quest, 'multiline')), ...records);
   app.querySelector('h1').after(previousDetails);
   const week = () => quests.map(quest => quest.value());
+  if (useNewStorage) {
+    const initial = fields.map(field => field.input.value);
+    actions(button('会議の内容を保存する', async () => {
+      const [reflectionText, ...questTexts] = fields.map(field => field.input.value);
+      const nextQuests = [...savedQuests];
+      questTexts.forEach((value, index) => {
+        if (value !== initial[index + 1]) nextQuests[index] = value;
+      });
+      const completeQuests = Array.from(nextQuests, value => value ?? '');
+      for (const field of fields) field.input.readOnly = true;
+      try {
+        await save(current => withSecondCouncil(current, {
+          number: 2,
+          reflection: reflectionText === initial[0] && typeof saved?.reflection === 'string'
+            ? saved.reflection : reflectionText,
+          quests: completeQuests
+        }), councilPreview, { showConfirmation: true });
+      } finally {
+        for (const field of fields) field.input.readOnly = false;
+      }
+    }));
+  }
   actions(button('会議の内容をコピー', () => showCopyText('会議の内容', [
     '第2回 航路会議　DAY 9–15',
     '振り返り\n' + reflection.value(),
@@ -530,7 +565,7 @@ function councilPreview() {
 }
 
 function dayNinePreview() {
-  if (!dayNinePreviewEnabled || voyageDay(voyage.departedOn) < 9) return map();
+  if (!showsDayNinePreview || voyageDay(voyage.departedOn) < 9) return map();
   const date = dateForDay(voyage.departedOn, 9);
   const morning = field('朝の航海日誌', '', { placeholder: '今の私、今日やりたいこと' });
   const evening = field('夜の航海日誌', '', { placeholder: '今日を振り返って' });
@@ -541,13 +576,13 @@ function dayNinePreview() {
 }
 
 function canOpenTodayJournal(day) {
-  return (day >= 2 && day <= lastJournalDay) || (day === 9 && dayNinePreviewEnabled);
+  return (day >= 2 && day <= latestJournalDay) || (day === 9 && showsDayNinePreview);
 }
 
 function openTodayJournal(openSavedJournal) {
   const day = voyageDay(voyage.departedOn);
   if (!canOpenTodayJournal(day)) return map();
-  return day === 9 ? dayNinePreview() : openSavedJournal(day);
+  return day === 9 && showsDayNinePreview ? dayNinePreview() : openSavedJournal(day);
 }
 
 function map() {
@@ -568,7 +603,7 @@ function map() {
     const grid = element('div', undefined, 'days');
     const councilLabel = week === 1 ? '航路会議 ✓' : '航路会議・準備中';
     const councilCell = week === 2
-      ? button('航路会議プレビュー', councilPreview)
+      ? button(useNewStorage ? '第2回 航路会議' : '航路会議プレビュー', councilPreview)
       : button(councilLabel, week === 1 ? council : null, week === 1 ? 'saved' : '');
     if (week === 2) councilPreviews.push(councilCell);
     grid.append(councilCell);
@@ -576,7 +611,7 @@ function map() {
       const date = dateForDay(voyage.departedOn, day);
       const record = voyage.journals[date];
       const saved = record?.morning || record?.evening || record?.gift;
-      const preview = day === 9 && dayNinePreviewEnabled;
+      const preview = day === 9 && showsDayNinePreview;
       const cell = button('DAY ' + day + (preview ? '（コピー用）' : saved ? ' ✓' : ''),
         preview ? dayNinePreview : () => journalEntry(day));
       if (saved) cell.classList.add('saved');
@@ -585,7 +620,7 @@ function map() {
     }
     const group = disclosure('第' + week + '週　DAY ' + first + '–' + (first + 6), grid);
     if (week === 1) {
-      const nextCouncil = button('第2回 航路会議プレビューへ', councilPreview, 'secondary');
+      const nextCouncil = button(useNewStorage ? '第2回 航路会議へ' : '第2回 航路会議プレビューへ', councilPreview, 'secondary');
       councilPreviews.push(nextCouncil);
       group.append(nextCouncil);
     } else if (week < 14) group.append(element('p', '次の航路会議へ（準備中）', 'muted'));
@@ -610,9 +645,9 @@ function map() {
         : '当日の日誌は準備中です。過去の日誌は海図の日付から開けます。';
       for (const preview of councilPreviews) preview.disabled = !canOpenCouncil(2, currentDay);
       for (const { day, cell } of cells) {
-        cell.disabled = day === 9 && dayNinePreviewEnabled
+        cell.disabled = day === 9 && showsDayNinePreview
           ? currentDay < 9
-          : !journalAvailable(voyage.departedOn, day, today);
+          : !canOpenJournal(day, today);
         cell.classList.toggle('current', day === currentDay);
         if (day === currentDay) cell.setAttribute('aria-current', 'date');
         else cell.removeAttribute('aria-current');
@@ -686,9 +721,13 @@ function settings() {
     button('データのインプット（準備中）', null, 'secondary'));
 }
 
+function canOpenJournal(day, today) {
+  return journalAvailable(voyage.departedOn, day, today, latestJournalDay);
+}
+
 function journalEntry(day) {
   page('航海日誌', 'DAY ' + day + ' / 100');
-  const available = journalAvailable(voyage.departedOn, day);
+  const available = canOpenJournal(day);
   if (!available) app.append(element('p', '朝と夜の日誌は、翌日の DAY 2 から開けます。', 'center'));
   actions(button('朝の航海日誌', available ? () => openMorning(day) : null, 'accent'),
     button('夜の航海日誌', available ? () => journal('evening', day) : null, 'night'),
@@ -696,7 +735,7 @@ function journalEntry(day) {
 }
 
 function openMorning(day) {
-  if (!journalAvailable(voyage.departedOn, day)) return;
+  if (!canOpenJournal(day)) return;
   const date = dateForDay(voyage.departedOn, day);
   if (voyage.journals[date]?.morningRulesSeen) {
     journal('morning', day);
@@ -732,7 +771,7 @@ function score(label, initial) {
 }
 
 function journal(kind, day) {
-  if (!journalAvailable(voyage.departedOn, day)) return;
+  if (!canOpenJournal(day)) return;
   const morning = kind === 'morning';
   const date = dateForDay(voyage.departedOn, day);
   const record = voyage.journals[date] ?? {};
@@ -740,7 +779,7 @@ function journal(kind, day) {
 
   const dateLabel = element('label', '日誌の日付');
   const select = element('select');
-  for (let d = 2; journalAvailable(voyage.departedOn, d); d++) {
+  for (let d = 2; canOpenJournal(d); d++) {
     const option = element('option', dateForDay(voyage.departedOn, d) + '　DAY ' + d + ' / 100');
     option.value = d;
     select.append(option);
@@ -748,7 +787,7 @@ function journal(kind, day) {
   select.value = day;
   dateLabel.append(select);
   app.append(dateLabel);
-  if (morning) app.append(morningVoyageContext());
+  if (morning) app.append(morningVoyageContext(day));
   const body = morning ? morningForm(record) : eveningForm(record);
   let savedValues = body.values();
   let savedBody = JSON.stringify(savedValues);
@@ -798,10 +837,9 @@ function journal(kind, day) {
   }
 }
 
-function morningVoyageContext() {
+function morningVoyageContext(day) {
   const card = destinationCard();
-  // サイクル1で日誌を開けるのは、第1回航路会議の対象週だけ。
-  const priorities = (voyage.week?.quests ?? []).filter(quest => quest.trim());
+  const priorities = confirmedQuestsForJournal(voyage, day).filter(quest => quest.trim());
   if (priorities.length) {
     const list = element('ul');
     list.append(...priorities.map(quest => element('li', quest)));

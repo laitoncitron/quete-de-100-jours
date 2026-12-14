@@ -301,3 +301,78 @@ test('two records with the same origin remain distinct after their contents conv
     await clean.close();
   }
 });
+
+test('council 2 opens on DAY 8 and its policy follows only the second week; journal saves preserve other records', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-14T12:00:00'));
+  const entry = makeEntry('main', '架空の島');
+  Object.assign(entry.data, {
+    step: 'map', departedOn: '2026-12-07', names: { adventurer: '架空', fairy: '架空' },
+    week: { quests: ['第1週の方針'] },
+    journals: { '2026-12-14': { morningRulesSeen: true, future: ['保持'] } },
+    councils: { 2: { future: ['保持'] } }
+  });
+  const other = makeEntry('other', '別の架空の島');
+  await page.goto(origin + '/import-preview.html');
+  await page.evaluate(raw => localStorage.setItem('quete-de-100-jours', raw), raw);
+  await page.getByLabel('航海データのJSON').setInputFiles(fixtureFile([entry, other], 'main'));
+  await page.getByRole('button', { name: '取り込む' }).click();
+  await expect(page.getByRole('status')).toContainText('現在の航海：架空の島');
+  const initial = await readStore(page);
+  await page.getByRole('link', { name: '新版の航海を開く' }).click();
+  await page.getByRole('button', { name: '第2回 航路会議へ' }).click();
+  await page.getByLabel('どんな一週間でしたか？').fill('架空の振り返り');
+  await page.getByLabel('次週の方針 01').fill('第2週の方針');
+  await page.getByRole('button', { name: '会議の内容を保存する' }).click();
+  await expect(page.locator('#notice')).toContainText('保存しました');
+  await page.reload();
+  await page.getByRole('button', { name: '第2回 航路会議へ' }).click();
+  await expect(page.getByLabel('どんな一週間でしたか？')).toHaveValue('架空の振り返り');
+  await page.getByRole('button', { name: '海図へ戻る' }).click();
+  await page.getByRole('button', { name: '朝の航海日誌', exact: true }).click();
+  await expect(page.getByText('第1週の方針',{ exact: true })).toBeVisible();
+  await expect(page.getByText('第2週の方針',{ exact: true })).toHaveCount(0);
+
+  await page.clock.setFixedTime(new Date('2026-12-16T12:00:00'));
+  await page.reload();
+  await page.getByRole('button', { name: '朝の航海日誌', exact: true }).click();
+  await page.getByRole('button', { name: '朝の航海日誌へ' }).click();
+  await expect(page.getByText('第2週の方針',{ exact: true })).toBeVisible();
+  await expect(page.getByText('第1週の方針',{ exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('日誌の日付').locator('option').last()).toHaveValue('10');
+  await page.getByLabel('今の私', { exact: true }).fill('架空の朝');
+  await page.getByRole('button', { name: '日誌を保存する' }).click();
+  await expect(page.locator('#notice')).toContainText('保存しました');
+  await page.getByRole('button', { name: '海図へ', exact: true }).click();
+  await page.getByRole('button', { name: '夜の航海日誌', exact: true }).click();
+  await page.getByLabel('今日のタイトル', { exact: true }).fill('架空の夜');
+  await page.getByRole('button', { name: '日誌を保存する' }).click();
+  await expect(page.locator('#notice')).toContainText('保存しました');
+  await page.getByLabel('相棒からもらった言葉（任意）').fill('架空の贈り物');
+  await page.getByRole('button', { name: '贈り物を保存する' }).click();
+  await expect.poll(async () => {
+    const snapshot = await readStore(page);
+    return snapshot.voyages.find(voyage => voyage.id === snapshot.currentId).data.journals['2026-12-16'].gift;
+  }).toBe('架空の贈り物');
+
+  await page.clock.setFixedTime(new Date('2026-12-22T12:00:00'));
+  await page.reload();
+  await expect(page.getByText('DAY 16 / 100')).toBeVisible();
+  await expect(page.getByRole('button', { name: '朝の航海日誌', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '夜の航海日誌', exact: true })).toBeDisabled();
+  await page.getByText('第2週　DAY 9–15', { exact: true }).click();
+  await page.getByRole('button', { name: 'DAY 15', exact: true }).click();
+  await page.getByRole('button', { name: '夜の航海日誌', exact: true }).click();
+  await expect(page.getByLabel('日誌の日付').locator('option').last()).toHaveValue('15');
+  await page.getByLabel('日誌の日付').selectOption('10');
+  await expect(page.getByLabel('今日のタイトル', { exact: true })).toHaveValue('架空の夜');
+  await expect(page.getByLabel('相棒からもらった言葉（任意）')).toHaveValue('架空の贈り物');
+
+  const final = await readStore(page);
+  const saved = final.voyages.find(voyage => voyage.id === final.currentId).data;
+  expect(saved.councils[2]).toEqual({ future: ['保持'], reflection: '架空の振り返り', quests: ['第2週の方針'] });
+  expect(saved.journals['2026-12-14']).toEqual(entry.data.journals['2026-12-14']);
+  expect(saved.journals['2026-12-16'].morning.present).toBe('架空の朝');
+  expect(final.voyages.find(voyage => voyage.id !== final.currentId))
+    .toEqual(initial.voyages.find(voyage => voyage.id !== initial.currentId));
+  expect(await page.evaluate(() => localStorage.getItem('quete-de-100-jours'))).toBe(raw);
+});

@@ -17,8 +17,8 @@ export function voyageDay(departedOn, today = localDate()) {
   return Math.min(100, Math.max(1, (Date.parse(today) - Date.parse(departedOn)) / dayMillis + 1));
 }
 
-export function journalAvailable(departedOn, day, today = localDate()) {
-  return day >= 2 && day <= lastJournalDay && dateForDay(departedOn, day) <= today;
+export function journalAvailable(departedOn, day, today = localDate(), lastDay = lastJournalDay) {
+  return day >= 2 && day <= lastDay && dateForDay(departedOn, day) <= today;
 }
 
 function emptyVoyage(step = 'intro') {
