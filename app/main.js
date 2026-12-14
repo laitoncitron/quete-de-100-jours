@@ -1,5 +1,5 @@
 import { islands, rules, fairyName } from './content.js';
-import { dateForDay, localDate, voyageDay, journalAvailable, readVoyage, restartVoyage, updateVoyage, withJournal, lastJournalDay, storageKey, VoyageReadError, isReadableVoyage } from './model.js';
+import { dateForDay, localDate, voyageDay, journalAvailable, readVoyage, restartVoyage, updateVoyage, withJournal, lastJournalDay, storageKey, VoyageReadError, isReadableVoyage, journalFormChanges } from './model.js';
 import { buildPrompt } from './prompt-builder.js';
 import { routeFormats } from './prompts.js';
 import { canOpenCouncil, previousCouncilWeek } from './council.js';
@@ -750,7 +750,8 @@ function journal(kind, day) {
   app.append(dateLabel);
   if (morning) app.append(morningVoyageContext());
   const body = morning ? morningForm(record) : eveningForm(record);
-  let savedBody = JSON.stringify(body.values());
+  let savedValues = body.values();
+  let savedBody = JSON.stringify(savedValues);
   let gift;
   let savedGift = record.gift ?? '';
   function move(next) {
@@ -771,9 +772,13 @@ function journal(kind, day) {
   actions(button('日誌を保存する', () => {
     const values = body.values();
     save(current => {
-      const updated = withJournal(current, date, kind, values);
+      const fields = useNewStorage
+        ? journalFormChanges(current.journals[date]?.[kind], savedValues, values)
+        : values;
+      const updated = withJournal(current, date, kind, fields);
       return morning ? withJournal(updated, date, 'morningRulesSeen', true) : updated;
     }, () => {
+      savedValues = values;
       savedBody = JSON.stringify(values);
     }, { showConfirmation: true });
   }, morning ? 'accent' : 'night'), button('海図へ', () => move(map), 'secondary'));

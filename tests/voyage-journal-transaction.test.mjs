@@ -39,3 +39,18 @@ test('known fields can change but unknown fields inside both journal sections su
   assert.deepEqual(evening.journals[date].evening, { title: '更新', future: ['保持'] });
   assert.throws(() => prepareJournalSave(base, { ...request, value: { future: '上書き' } }), TypeError);
 });
+
+test('journal form changes preserve normalized-but-untouched fields and reset only edited quest checks', async () => {
+  const { journalFormChanges, withJournal } = await import('../app/model.js');
+  const morning = { wish: null, quests: [null, '架空', null] };
+  const previous = { wish: '', quests: ['', '架空', ''], present: '' };
+  const changed = journalFormChanges(morning, previous, { ...previous, wish: '変更' });
+  assert.deepEqual(changed, { wish: '変更' });
+  const voyage = { ...old, journals: { [date]: { morning, evening: { checked: [null, '架空', null] }, gift: '保持' } } };
+  const edited = journalFormChanges(morning, previous, { ...previous, quests: ['', '', ''] });
+  assert.deepEqual(edited.quests, [null, '', null]);
+  const result = withJournal(voyage, date, 'morning', edited).journals[date];
+  assert.deepEqual(result.evening.checked, [null, '', null]);
+  assert.equal(result.morning.wish, null);
+  assert.equal(result.gift, '保持');
+});

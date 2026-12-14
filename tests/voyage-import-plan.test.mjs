@@ -68,3 +68,18 @@ test('identity assigned to an unidentified import survives export without treati
   assert.equal(repeatedOriginal.entries[0].kind, 'unidentified');
   assert.equal(repeatedOriginal.additions[0].sourceId, 'separate');
 });
+
+test('unidentified entries cannot acquire an origin reserved by any incoming or existing voyage', () => {
+  const reserved = { ...existing, sourceId: 'collision' };
+  const input = { currentId: null, voyages: [noSource, reserved] };
+  assert.throws(() => planVoyageArchiveImport({ generation: 0, voyages: [] }, input, () => 'collision'), TypeError);
+  assert.throws(() => planVoyageArchiveImport({ generation: 0, voyages: [reserved] },
+    { currentId: null, voyages: [noSource] }, () => 'collision'), TypeError);
+});
+
+test('identical known provenance cannot silently add more ambiguous records', () => {
+  assert.throws(() => planVoyageArchiveImport({ generation: 0, voyages: [] },
+    { currentId: null, voyages: [existing, copy] }, () => 'new'), /Ambiguous/);
+  assert.throws(() => planVoyageArchiveImport({ generation: 0, voyages: [existing, copy] },
+    { currentId: null, voyages: [copy] }, () => 'new'), /Ambiguous/);
+});

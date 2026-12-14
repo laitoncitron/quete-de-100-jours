@@ -103,6 +103,25 @@ const journalEditableFields = {
   evening: new Set(['body', 'mind', 'checked', 'notes', 'treasure', 'memory', 'title'])
 };
 
+export function journalFormChanges(stored, baseline, displayed) {
+  const changes = {};
+  for (const [key, value] of Object.entries(displayed)) {
+    if (Array.isArray(value)) {
+      const edits = value.flatMap((item, index) => item === baseline[key][index] ? [] : [[index, item]]);
+      if (!edits.length) continue;
+      const next = [...(stored?.[key] ?? [])];
+      for (const [index, item] of edits) {
+        while (next.length < index) next.push(null);
+        next[index] = item;
+      }
+      changes[key] = next;
+    } else if (value !== baseline[key]) {
+      changes[key] = value;
+    }
+  }
+  return changes;
+}
+
 export function withJournal(voyage, date, section, value) {
   const day = voyage.journals[date];
   if (section === 'morning' || section === 'evening') {
@@ -112,11 +131,19 @@ export function withJournal(voyage, date, section, value) {
     }
     value = { ...day?.[section], ...value };
   }
+  const nextDay = { ...day, [section]: value };
+  if (section === 'morning' && Array.isArray(day?.evening?.checked)) {
+    const checked = day.evening.checked.map((item, index) =>
+      item && day.morning?.quests?.[index] !== value.quests?.[index] ? '' : item);
+    if (checked.some((item, index) => item !== day.evening.checked[index])) {
+      nextDay.evening = { ...day.evening, checked };
+    }
+  }
   return {
     ...voyage,
     journals: {
       ...voyage.journals,
-      [date]: { ...day, [section]: value }
+      [date]: nextDay
     }
   };
 }

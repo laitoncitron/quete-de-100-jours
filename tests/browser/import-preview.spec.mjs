@@ -228,7 +228,7 @@ test('the regular morning and evening forms retain nested unknown fields in a do
   const morningExtra = { list: [null, '架空'] };
   const eveningExtra = [true, { detail: '架空' }];
   Object.assign(entry.data, { step: 'map', departedOn, names: { adventurer: '架空', fairy: '架空' },
-    journals: { [today]: { morningRulesSeen: true, morning: { future: morningExtra }, evening: { future: eveningExtra } } } });
+    journals: { [today]: { morningRulesSeen: true, morning: { future: morningExtra, wish: null, quests: [null, '架空', null] }, evening: { future: eveningExtra, checked: [null, '架空', null], notes: null } } } });
   await page.getByLabel('航海データのJSON').setInputFiles(fixtureFile([entry], 'a'));
   await page.getByRole('button', { name: '取り込む' }).click();
   await expect(page.getByRole('status')).toContainText('現在の航海：架空A');
@@ -247,8 +247,10 @@ test('the regular morning and evening forms retain nested unknown fields in a do
   await page.getByRole('button', { name: '新版の全航海を書き出す' }).click();
   const archive = JSON.parse(await readFile(await (await downloaded).path(), 'utf8'));
   const { morning, evening } = archive.voyages[0].data.journals[today];
-  expect(morning).toMatchObject({ present: '朝の更新', future: morningExtra });
-  expect(evening).toMatchObject({ title: '夜の更新', future: eveningExtra });
+  expect(morning).toMatchObject({ present: '朝の更新', future: morningExtra, wish: null, quests: [null, '架空', null] });
+  expect(morning).not.toHaveProperty('priority');
+  expect(evening).toMatchObject({ title: '夜の更新', future: eveningExtra, checked: [null, '架空', null], notes: null });
+  expect(evening).not.toHaveProperty('memory');
   const before = await readStore(page);
   await page.getByLabel('航海データのJSON').setInputFiles(fixtureFile(archive.voyages, archive.currentId));
   await expect(page.getByRole('status')).toContainText('すべての航海が登録済みです');
