@@ -301,3 +301,23 @@ test('two records with the same origin remain distinct after their contents conv
     await clean.close();
   }
 });
+
+test('a conflicting parent on the same record ID rejects the entire file without writes', async ({ page }) => {
+  const entry = { ...makeEntry('a', '架空A'), recordId: 'record', sourceRecordId: 'parent' };
+  await page.goto(origin + '/import-preview.html');
+  await page.evaluate(raw => localStorage.setItem('quete-de-100-jours', raw), raw);
+  const picker = page.getByLabel('航海データのJSON');
+  const confirm = page.getByRole('button', { name: '取り込む' });
+  const status = page.getByRole('status');
+  await picker.setInputFiles(fixtureFile([entry], 'a'));
+  await confirm.click();
+  await expect(status).toContainText('現在の航海：架空A');
+  const before = await readStore(page);
+
+  const conflicting = { ...entry, sourceRecordId: 'other' };
+  await picker.setInputFiles(fixtureFile([makeEntry('b', '架空B'), conflicting], 'b'));
+  await expect(status).toContainText('同じ記録IDの取り込み元を確認できませんでした');
+  await expect(confirm).toBeHidden();
+  expect(await readStore(page)).toEqual(before);
+  expect(await page.evaluate(() => localStorage.getItem('quete-de-100-jours'))).toBe(raw);
+});

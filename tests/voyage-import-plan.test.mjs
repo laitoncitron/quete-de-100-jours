@@ -115,3 +115,23 @@ test('an edited file with the same record identity creates one separate record a
   assert.deepEqual(repeated.additions, []);
   assert.equal(repeated.suggestedCurrentId, 'branch');
 });
+
+test('same record ID requires the same parent provenance before duplicate or separate import', () => {
+  const saved = { ...existing, recordId: 'record', sourceRecordId: 'parent' };
+  const input = { ...saved, id: 'file' };
+  const snapshot = { generation: 1, voyages: [saved] };
+  const plan = (stored, incoming) => planVoyageArchiveImport(stored,
+    { currentId: incoming.id, voyages: [incoming] }, () => assert.fail('must not allocate'));
+
+  assert.equal(plan(snapshot, input).entries[0].kind, 'duplicate');
+  const { sourceRecordId, ...withoutParent } = input;
+  for (const invalid of [withoutParent, { ...input, sourceRecordId: 'other' },
+    { ...input, sourceRecordId: 'other', data: { note: '別の本文' } }]) {
+    assert.throws(() => plan(snapshot, invalid), /Conflicting voyage record identity/);
+  }
+  assert.throws(() => plan({ ...snapshot, voyages: [withoutParent] }, input),
+    /Conflicting voyage record identity/);
+
+  const { recordId, ...legacy } = withoutParent;
+  assert.equal(plan(snapshot, legacy).entries[0].kind, 'duplicate');
+});
