@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { buildPrompt } from '../app/prompt-builder.js';
 import { confirmedQuestsForJournal, prepareCouncilSave } from '../app/voyage-council-transaction.js';
 import { createVoyageStore, VoyageStoreConflict } from '../app/voyage-store.js';
 
@@ -36,4 +37,34 @@ test('empty council inputs are valid; malformed records and a different active v
   assert.throws(() => prepareCouncilSave({ ...snapshot, currentId: 'other' }, request), /checked/);
   assert.throws(() => prepareCouncilSave({ ...snapshot,
     voyages: [{ ...voyage, data: { ...data, councils: { 2: 'unrecognized' } } }] }, request), /cannot be preserved/);
+});
+
+test('P06 uses only the latest policy for the journal day, including an empty or missing council', () => {
+  const withPolicy = { ...data, councils: { 2: { quests: ['第2週専用方針'] } } };
+  const revised = { ...data, councils: { 2: { quests: ['再編集した方針'] } } };
+  const empty = { ...data, councils: { 2: { quests: [] } } };
+  assert.match(buildPrompt('P06', withPolicy, { day: 8 }), /第1週/);
+  for (const day of [9, 10, 15]) {
+    assert.match(buildPrompt('P06', withPolicy, { day }), /第2週専用方針/);
+    assert.match(buildPrompt('P06', revised, { day }), /再編集した方針/);
+    for (const voyage of [data, withPolicy, revised, empty]) {
+      assert.doesNotMatch(buildPrompt('P06', voyage, { day }), /第1週/);
+    }
+    for (const voyage of [data, empty]) {
+      assert.match(buildPrompt('P06', voyage, { day }), /今週、大切にしたいこと：[^\n]*\n+未記入/);
+    }
+  }
+});
+
+test('council saves reject incompatible existing values before replacing any fields', () => {
+  for (const stored of [
+    { reflection: { unknown: 'retain' }, quests: [null, 'B'], future: true },
+    { reflection: null }, { quests: ['1', '2', '3', '4'] },
+    { quests: [null, 'B'] }
+  ]) {
+    const invalid = { ...snapshot, voyages: [{ ...voyage, data: { ...data, councils: { 2: stored } } }] };
+    const original = structuredClone(invalid);
+    assert.throws(() => prepareCouncilSave(invalid, request), /cannot be preserved/);
+    assert.deepEqual(invalid, original);
+  }
 });

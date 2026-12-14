@@ -5,6 +5,19 @@ const isRecord = value => value !== null && typeof value === 'object' && !Array.
 const areQuests = value => Array.isArray(value) && value.length <= 3 &&
   value.every(quest => typeof quest === 'string');
 
+export class UneditableCouncilError extends TypeError {}
+
+export function hasEditableSecondCouncil(data) {
+  if (!Object.hasOwn(data, 'councils')) return true;
+  const { councils } = data;
+  if (!isRecord(councils)) return false;
+  if (!Object.hasOwn(councils, 2)) return true;
+  const record = councils[2];
+  return isRecord(record) &&
+    (!Object.hasOwn(record, 'reflection') || typeof record.reflection === 'string') &&
+    (!Object.hasOwn(record, 'quests') || areQuests(record.quests));
+}
+
 export function prepareCouncilSave(snapshot, { voyageId, number, reflection, quests, operationId, today = localDate() }) {
   if (snapshot.verificationPending || !voyageId || voyageId !== snapshot.currentId) {
     throw new Error('The current voyage must be checked before saving');
@@ -24,8 +37,8 @@ export function withSecondCouncil(data, { number, reflection, quests, today = lo
   }
 
   const councils = Object.hasOwn(data, 'councils') ? data.councils : {};
-  if (!isRecord(councils) || (Object.hasOwn(councils, number) && !isRecord(councils[number]))) {
-    throw new TypeError('Existing council data cannot be preserved');
+  if (!hasEditableSecondCouncil(data)) {
+    throw new UneditableCouncilError('Existing council data cannot be preserved');
   }
   return { ...data, councils: {
     ...councils, [number]: { ...councils[number], reflection, quests: [...quests] }

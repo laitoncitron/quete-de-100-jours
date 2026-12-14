@@ -413,3 +413,41 @@ test('council 2 opens on DAY 8 and its policy follows only the second week; jour
   await expect(status).toContainText('同じ記録IDの取り込み元を確認できませんでした');
   expect(await readStore(page)).toEqual(final);
 });
+
+test('incompatible council values are not imported or overwritten by the council form', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-14T12:00:00'));
+  const entry = makeEntry('main', '架空の島');
+  Object.assign(entry.data, {
+    step: 'map', departedOn: '2026-12-07', names: { adventurer: '架空', fairy: '架空' }
+  });
+  const malformed = structuredClone(entry);
+  malformed.data.councils = { 2: { reflection: { unknown: 'retain' }, quests: [null, 'B'], future: true } };
+  await page.goto(origin + '/import-preview.html');
+  await page.evaluate(raw => localStorage.setItem('quete-de-100-jours', raw), raw);
+  const picker = page.getByLabel('航海データのJSON');
+  const empty = await readStore(page);
+  await picker.setInputFiles(fixtureFile([makeEntry('other', '別航海'), malformed], 'main'));
+  await expect(page.getByRole('status')).toContainText('航路会議の記録を保持できない形式');
+  expect(await readStore(page)).toEqual(empty);
+
+  // Simulate a record that was accepted by the prior version.
+  await page.evaluate(async entry => {
+    const { openVoyageStore } = await import('/app/voyage-store.js');
+    const store = await openVoyageStore(indexedDB);
+    try {
+      await store.commit({ operationId: 'legacy-fixture', expectedGeneration: 0, currentId: entry.id, additions: [entry] });
+    } finally {
+      store.close();
+    }
+  }, malformed);
+  const before = await readStore(page);
+  await page.getByRole('link', { name: '新版の航海を開く' }).click();
+  await page.getByRole('button', { name: '第2回 航路会議へ' }).click();
+  const reflection = page.getByLabel('どんな一週間でしたか？');
+  await reflection.fill('保持する入力');
+  await page.getByRole('button', { name: '会議の内容を保存する' }).click();
+  await expect(page.locator('#notice')).toContainText('既存の航路会議の記録を保護するため、保存できません');
+  await expect(reflection).toHaveValue('保持する入力');
+  expect(await readStore(page)).toEqual(before);
+  expect(await page.evaluate(() => localStorage.getItem('quete-de-100-jours'))).toBe(raw);
+});

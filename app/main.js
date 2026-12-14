@@ -3,7 +3,7 @@ import { dateForDay, localDate, voyageDay, journalAvailable, readVoyage, restart
 import { buildPrompt } from './prompt-builder.js';
 import { routeFormats } from './prompts.js';
 import { canOpenCouncil, councilPeriod, previousCouncilWeek } from './council.js';
-import { confirmedQuestsForJournal, withSecondCouncil } from './voyage-council-transaction.js';
+import { confirmedQuestsForJournal, UneditableCouncilError, withSecondCouncil } from './voyage-council-transaction.js';
 import { celebrate } from './celebration.js';
 import { openVoyageStore, VoyageStoreConflict } from './voyage-store.js';
 
@@ -154,6 +154,10 @@ async function saveToNewStore(update, next, showConfirmation) {
     if (showConfirmation) notice.textContent = '保存しました。別のブラウザには保存されません。';
     return true;
   } catch (error) {
+    if (error instanceof UneditableCouncilError) {
+      notice.textContent = '既存の航路会議の記録を保護するため、保存できません。入力はこの画面に残っています。';
+      return false;
+    }
     notice.textContent = error instanceof VoyageStoreConflict
       ? '保存先が変更されたか確認中です。入力を手元に控え、再読み込みして最新の航海を確認してください。'
       : '保存結果を確認できませんでした。入力を保持しています。同じ内容で再試行できます。';

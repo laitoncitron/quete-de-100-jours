@@ -1,3 +1,4 @@
+import { hasEditableSecondCouncil, UneditableCouncilError } from './voyage-council-transaction.js';
 import { isReadableVoyage } from './model.js';
 import { parseVoyageImportJson } from './voyage-import-json.js';
 import { planVoyageArchiveImport } from './voyage-import-plan.js';
@@ -6,6 +7,7 @@ import { validateArchiveEnvelope } from './voyage-import-v2.js';
 export function parseImportFile(source) {
   const parsed = parseVoyageImportJson(source);
   if (isReadableVoyage(parsed)) {
+    validateCouncil(parsed);
     return { currentId: null, voyages: [{ id: 'legacy-file', data: parsed }] };
   }
 
@@ -21,8 +23,15 @@ export function parseImportFile(source) {
           voyage.sourceRecordId === voyage.recordId))) {
       throw new TypeError('Invalid voyage contents');
     }
+    validateCouncil(voyage.data);
   }
   return archive;
+}
+
+function validateCouncil(data) {
+  if (!hasEditableSecondCouncil(data)) {
+    throw new UneditableCouncilError('Existing council data cannot be preserved');
+  }
 }
 
 export async function previewImport(store, archive, allocateId = () => crypto.randomUUID()) {
