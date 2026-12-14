@@ -68,3 +68,20 @@ test('council saves reject incompatible existing values before replacing any fie
     assert.deepEqual(invalid, original);
   }
 });
+
+test('preserve omitted fields on an existing council and confirm a new blank council', () => {
+  const newVoyage = { ...voyage, data: { ...data, councils: {} } };
+  const blank = { ...request, reflection: undefined, quests: undefined };
+  const edited = prepareCouncilSave(snapshot, { ...blank, reflection: '振り返り' }).replacement.data;
+  assert.deepEqual(edited.councils[2], { future: [null, '保持'], reflection: '振り返り' });
+  const created = prepareCouncilSave({ ...snapshot, voyages: [newVoyage] }, blank).replacement.data;
+  assert.deepEqual(created.councils[2], { reflection: '', quests: [] });
+});
+
+test('P06 omits whitespace-only and unreadable council policies', () => {
+  for (const record of [{ quests: [' ', '\t'] }, { reflection: null, quests: ['読み取り不能な会議'] }]) {
+    const prompt = buildPrompt('P06', { ...data, councils: { 2: record } }, { day: 15 });
+    assert.match(prompt, /今週、大切にしたいこと：\n未記入/);
+    assert.doesNotMatch(prompt, /読み取り不能な会議/);
+  }
+});

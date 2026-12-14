@@ -444,6 +444,7 @@ test('incompatible council values are not imported or overwritten by the council
   await page.getByRole('link', { name: '新版の航海を開く' }).click();
   await page.getByRole('button', { name: '第2回 航路会議へ' }).click();
   const reflection = page.getByLabel('どんな一週間でしたか？');
+  await expect(page.getByText('第2回航路会議の記録を読み取れません。', { exact: false })).toBeVisible();
   await reflection.fill('保持する入力');
   await page.getByRole('button', { name: '会議の内容を保存する' }).click();
   await expect(page.locator('#notice')).toContainText('既存の航路会議の記録を保護するため、保存できません');

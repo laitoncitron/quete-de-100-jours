@@ -3,7 +3,7 @@ import { dateForDay, localDate, voyageDay, journalAvailable, readVoyage, restart
 import { buildPrompt } from './prompt-builder.js';
 import { routeFormats } from './prompts.js';
 import { canOpenCouncil, councilPeriod, previousCouncilWeek } from './council.js';
-import { confirmedQuestsForJournal, UneditableCouncilError, withSecondCouncil } from './voyage-council-transaction.js';
+import { confirmedQuestsForJournal, hasEditableSecondCouncil, UneditableCouncilError, withSecondCouncil } from './voyage-council-transaction.js';
 import { celebrate } from './celebration.js';
 import { openVoyageStore, VoyageStoreConflict } from './voyage-store.js';
 
@@ -512,7 +512,8 @@ function previewPage(title, subtitle, fields) {
 function councilPreview() {
   if (!canOpenCouncil(2, voyageDay(voyage.departedOn))) return map();
   const saved = useNewStorage ? voyage.councils?.[2] : undefined;
-  const savedQuests = useNewStorage ? confirmedQuestsForJournal(voyage, 9) : [];
+  const editable = !useNewStorage || hasEditableSecondCouncil(voyage);
+  const savedQuests = useNewStorage && editable ? saved?.quests ?? [] : [];
   const reflection = field('どんな一週間でしたか？', typeof saved?.reflection === 'string' ? saved.reflection : '');
   const quests = threeFields('次週の方針', savedQuests, '大切にしたいこと・やりたいこと');
   const previous = previousCouncilWeek(2, voyage.departedOn, voyage.journals, voyage.week?.quests);
@@ -521,6 +522,7 @@ function councilPreview() {
     page('第2回 航路会議', 'DAY 9–15');
     const leave = confirmDiscard(ship, ...fields);
     home.onclick = () => runVoyageAction(leave);
+    if (!editable) app.append(element('p', '第2回航路会議の記録を読み取れません。既存の記録は保持しています。設定から航海データを書き出せます。', 'panel'));
     app.append(...fields.map(field => field.wrapper));
   } else {
     previewPage('第2回 航路会議（プレビュー）', 'DAY 9–15', fields);
@@ -543,14 +545,14 @@ function councilPreview() {
       questTexts.forEach((value, index) => {
         if (value !== initial[index + 1]) nextQuests[index] = value;
       });
+      const questsChanged = questTexts.some((value, index) => value !== initial[index + 1]);
       const completeQuests = Array.from(nextQuests, value => value ?? '');
       for (const field of fields) field.input.readOnly = true;
       try {
         await save(current => withSecondCouncil(current, {
           number: 2,
-          reflection: reflectionText === initial[0] && typeof saved?.reflection === 'string'
-            ? saved.reflection : reflectionText,
-          quests: completeQuests
+          reflection: reflectionText === initial[0] ? undefined : reflectionText,
+          quests: questsChanged ? completeQuests : undefined
         }), councilPreview, { showConfirmation: true });
       } finally {
         for (const field of fields) field.input.readOnly = false;
@@ -843,7 +845,11 @@ function journal(kind, day) {
 
 function morningVoyageContext(day) {
   const card = destinationCard();
-  const priorities = confirmedQuestsForJournal(voyage, day).filter(quest => quest.trim());
+  if (useNewStorage && day >= 9 && !hasEditableSecondCouncil(voyage)) {
+    card.append(element('p', '第2回航路会議の記録を読み取れないため、今週の方針を表示できません。', 'panel'));
+    return card;
+  }
+  const priorities = confirmedQuestsForJournal(voyage, day);
   if (priorities.length) {
     const list = element('ul');
     list.append(...priorities.map(quest => element('li', quest)));
