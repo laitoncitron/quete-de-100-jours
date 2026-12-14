@@ -522,7 +522,7 @@ function councilPreview() {
     page('第2回 航路会議', 'DAY 9–15');
     const leave = confirmDiscard(ship, ...fields);
     home.onclick = () => runVoyageAction(leave);
-    if (!editable) app.append(element('p', '第2回航路会議の記録を読み取れません。既存の記録は保持しています。設定から航海データを書き出せます。', 'panel'));
+    if (!editable) app.append(element('p', '第2回航路会議の記録を読み取れないため、この会議は保存できません。既存の記録は変更していません。現在、この状態の記録を退避する機能は利用できません。ブラウザのデータを削除せず、以前のバックアップがあれば保管してください。', 'panel'));
     app.append(...fields.map(field => field.wrapper));
   } else {
     previewPage('第2回 航路会議（プレビュー）', 'DAY 9–15', fields);

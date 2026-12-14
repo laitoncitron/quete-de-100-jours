@@ -158,7 +158,7 @@ byId('export').onclick = async () => {
     }
     status.textContent = '書き出しを開始しました。ファイルが保存されたことをご確認ください。';
   } catch {
-    status.textContent = '保存済みの航海を確認できなかったため、書き出しを中止しました。';
+    status.textContent = '一部の記録を確認できないため、復元用のバックアップを書き出せません。既存の記録は変更していません。';
   } finally {
     setBusy(false);
   }
