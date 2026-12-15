@@ -85,3 +85,31 @@ test('P06 omits whitespace-only and unreadable council policies', () => {
     assert.doesNotMatch(prompt, /読み取り不能な会議/);
   }
 });
+
+test('all 14 periods use consecutive journal days and every later council rejects early saves', async () => {
+  const { councilPeriod, councilForJournalDay } = await import('../app/council.js');
+  const { dateForDay, journalAvailable } = await import('../app/model.js');
+  const departed = data.departedOn;
+  for (let number = 1; number <= 14; number++) {
+    const firstDay = 2 + (number - 1) * 7;
+    const period = councilPeriod(number);
+    assert.equal(period.opensOnDay, firstDay - 1);
+    for (let day = firstDay; day < firstDay + 7; day++) {
+      assert.deepEqual(councilForJournalDay(day), period);
+      assert.equal(journalAvailable(departed, day, dateForDay(departed, day - 1), 99), false);
+      assert.equal(journalAvailable(departed, day, dateForDay(departed, day), 99), true);
+    }
+    if (number === 1) continue;
+    const values = { ...request, number, today: dateForDay(departed, firstDay - 2) };
+    assert.throws(() => prepareCouncilSave(snapshot, values), /Invalid/);
+    const { replacement } = prepareCouncilSave(snapshot, { ...values, today: dateForDay(departed, firstDay - 1) });
+    assert.deepEqual(confirmedQuestsForJournal(replacement.data, firstDay + 6), request.quests);
+    for (const [key, existing] of Object.entries(data.councils)) {
+      if (Number(key) !== number) assert.deepEqual(replacement.data.councils[key], existing);
+    }
+  }
+  for (const day of [1, 100]) {
+    assert.equal(councilForJournalDay(day), null);
+    assert.equal(journalAvailable(departed, day, dateForDay(departed, day), 99), false);
+  }
+});

@@ -7,12 +7,12 @@ const areQuests = value => Array.isArray(value) && value.length <= 3 &&
 
 export class UneditableCouncilError extends TypeError {}
 
-export function hasEditableSecondCouncil(data) {
+export function hasEditableCouncil(data, number) {
   if (!Object.hasOwn(data, 'councils')) return true;
   const { councils } = data;
   if (!isRecord(councils)) return false;
-  if (!Object.hasOwn(councils, 2)) return true;
-  const record = councils[2];
+  if (!Object.hasOwn(councils, number)) return true;
+  const record = councils[number];
   return isRecord(record) &&
     (!Object.hasOwn(record, 'reflection') || typeof record.reflection === 'string') &&
     (!Object.hasOwn(record, 'quests') || areQuests(record.quests));
@@ -24,21 +24,21 @@ export function prepareCouncilSave(snapshot, { voyageId, number, reflection, que
   }
   const voyage = snapshot.voyages.find(record => record.id === voyageId);
   if (!voyage) throw new TypeError('Invalid council save');
-  const data = withSecondCouncil(voyage.data, { number, reflection, quests, today });
+  const data = withCouncil(voyage.data, { number, reflection, quests, today });
   return { operationId, expectedGeneration: snapshot.generation, additions: [],
     replacement: { id: voyageId, data } };
 }
 
-export function withSecondCouncil(data, { number, reflection, quests, today = localDate() }) {
+export function withCouncil(data, { number, reflection, quests, today = localDate() }) {
   if (!isReadableVoyage(data) || !data.departedOn ||
-      number !== 2 || !canOpenCouncil(number, voyageDay(data.departedOn, today)) ||
+      number < 2 || !canOpenCouncil(number, voyageDay(data.departedOn, today)) ||
       (reflection !== undefined && typeof reflection !== 'string') ||
       (quests !== undefined && !areQuests(quests))) {
     throw new TypeError('Invalid council save');
   }
 
   const councils = Object.hasOwn(data, 'councils') ? data.councils : {};
-  if (!hasEditableSecondCouncil(data)) {
+  if (!hasEditableCouncil(data, number)) {
     throw new UneditableCouncilError('Existing council data cannot be preserved');
   }
   const previous = councils[number] ?? { reflection: '', quests: [] };
@@ -55,7 +55,7 @@ export function confirmedQuestsForJournal(voyage, day) {
   const period = councilForJournalDay(day);
   if (!period) return [];
   if (period.number === 1) return (voyage.week?.quests ?? []).filter(quest => quest.trim());
-  if (period.number === 2 && !hasEditableSecondCouncil(voyage)) return [];
+  if (!hasEditableCouncil(voyage, period.number)) return [];
   const quests = voyage.councils?.[period.number]?.quests;
   return areQuests(quests) ? quests.filter(quest => quest.trim()) : [];
 }

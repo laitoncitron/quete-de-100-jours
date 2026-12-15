@@ -1,4 +1,4 @@
-import { hasEditableSecondCouncil, UneditableCouncilError } from './voyage-council-transaction.js';
+import { hasEditableCouncil, UneditableCouncilError } from './voyage-council-transaction.js';
 import { isReadableVoyage } from './model.js';
 import { parseVoyageImportJson } from './voyage-import-json.js';
 import { planVoyageArchiveImport } from './voyage-import-plan.js';
@@ -29,7 +29,7 @@ export function parseImportFile(source) {
 }
 
 function validateCouncil(data) {
-  if (!hasEditableSecondCouncil(data)) {
+  if (Array.from({ length: 13 }, (_, index) => index + 2).some(number => !hasEditableCouncil(data, number))) {
     throw new UneditableCouncilError('Existing council data cannot be preserved');
   }
 }

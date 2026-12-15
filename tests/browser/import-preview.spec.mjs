@@ -373,15 +373,15 @@ test('council 2 opens on DAY 8 and its policy follows only the second week; jour
     return snapshot.voyages.find(voyage => voyage.id === snapshot.currentId).data.journals['2026-12-16'].gift;
   }).toBe('架空の贈り物');
 
-  await page.clock.setFixedTime(new Date('2026-12-22T12:00:00'));
+  await page.clock.setFixedTime(new Date('2027-03-16T12:00:00'));
   await page.reload();
-  await expect(page.getByText('DAY 16 / 100')).toBeVisible();
+  await expect(page.getByText('DAY 100 / 100')).toBeVisible();
   await expect(page.getByRole('button', { name: '朝の航海日誌', exact: true })).toBeDisabled();
   await expect(page.getByRole('button', { name: '夜の航海日誌', exact: true })).toBeDisabled();
   await page.getByText('第2週　DAY 9–15', { exact: true }).click();
   await page.getByRole('button', { name: 'DAY 15', exact: true }).click();
   await page.getByRole('button', { name: '夜の航海日誌', exact: true }).click();
-  await expect(page.getByLabel('日誌の日付').locator('option').last()).toHaveValue('15');
+  await expect(page.getByLabel('日誌の日付').locator('option').last()).toHaveAttribute('value', '99');
   await page.getByLabel('日誌の日付').selectOption('10');
   await expect(page.getByLabel('今日のタイトル', { exact: true })).toHaveValue('架空の夜');
   await expect(page.getByLabel('相棒からもらった言葉（任意）')).toHaveValue('架空の贈り物');
@@ -481,4 +481,41 @@ test('the legacy settings lead through manual migration and back to the unchange
   await expect(page.getByRole('heading', { name: '海図' })).toBeVisible();
   await expect(page.getByText('架空の島', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('quete-de-100-jours'))).toBe(original);
+});
+
+test('the last council unlocks on DAY 92 and its revised policy applies to DAY 99', async ({ page }) => {
+  const entry = makeEntry('main', '架空の島');
+  Object.assign(entry.data, {
+    step: 'map', departedOn: '2026-12-07', names: { adventurer: '架空', fairy: '架空' },
+    councils: { 13: { quests: ['第13週の方針'] } }
+  });
+  await page.clock.setFixedTime(new Date('2027-03-07T12:00:00'));
+  await page.goto(origin + '/import-preview.html');
+  await page.getByLabel('航海データのJSON').setInputFiles(fixtureFile([entry], 'main'));
+  await page.getByRole('button', { name: '取り込む' }).click();
+  await expect(page.getByRole('status')).toContainText('現在の航海：架空の島');
+  await page.getByRole('link', { name: '新版の航海を開く' }).click();
+  const council = page.getByRole('button', { name: '第14回 航路会議へ', exact: true });
+  await expect(council).toBeDisabled();
+  await page.clock.setFixedTime(new Date('2027-03-08T12:00:00'));
+  await page.reload();
+  await council.click();
+  await page.getByText('前週の方針と航海日誌', { exact: true }).click();
+  await expect(page.getByText('第13週の方針', { exact: true })).toBeVisible();
+  for (const policy of ['第14週の方針', '改訂した第14週の方針']) {
+    await page.getByLabel('次週の方針 01').fill(policy);
+    await page.getByRole('button', { name: '会議の内容を保存する' }).click();
+    await expect(page.locator('#notice')).toContainText('保存しました');
+  }
+  await page.clock.setFixedTime(new Date('2027-03-15T12:00:00'));
+  await page.reload();
+  await page.getByRole('button', { name: '朝の航海日誌', exact: true }).click();
+  await page.getByRole('button', { name: '朝の航海日誌へ' }).click();
+  await expect(page.getByText('改訂した第14週の方針', { exact: true })).toBeVisible();
+  await page.getByLabel('今の私', { exact: true }).fill('最後の朝');
+  await page.getByRole('button', { name: '日誌を保存する' }).click();
+  await expect(page.locator('#notice')).toContainText('保存しました');
+  await page.reload();
+  await page.getByRole('button', { name: '朝の航海日誌', exact: true }).click();
+  await expect(page.getByLabel('今の私', { exact: true })).toHaveValue('最後の朝');
 });
