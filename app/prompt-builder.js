@@ -1,6 +1,7 @@
 import { prompts, routeFormats } from './prompts.js';
 import { dateForDay, localDate } from './model.js';
 import { islands } from './content.js';
+import { confirmedQuestsForJournal } from './voyage-council-transaction.js';
 import { councilPeriod } from './council.js';
 
 const list = values => (values ?? []).filter(Boolean).map(value => '- ' + value).join('\n');
@@ -23,7 +24,9 @@ export function buildPrompt(id, voyage, options = {}) {
   const evening = options.evening ?? record.evening ?? {};
   const period = id === 'P08' ? councilPeriod(options.councilNumber ?? 1) : null;
   if (id === 'P08' && !period) throw new RangeError('Invalid council number');
-  const week = options.week ?? (period && period.number > 1 ? [] : voyage.week?.quests);
+  const week = id === 'P06' && day !== undefined
+    ? confirmedQuestsForJournal(voyage, day)
+    : options.week ?? (period && period.number > 1 ? [] : voyage.week?.quests);
   const names = options.names ?? voyage.names ?? {};
   if (id === 'fairy') {
     const template = voyage.departedOn ? prompts.fairy : prompts.fairy.replace('出航日：', '出港予定日：');
