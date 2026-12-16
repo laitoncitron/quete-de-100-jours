@@ -519,3 +519,87 @@ test('the last council unlocks on DAY 92 and its revised policy applies to DAY 9
   await page.getByRole('button', { name: '朝の航海日誌', exact: true }).click();
   await expect(page.getByLabel('今の私', { exact: true })).toHaveValue('最後の朝');
 });
+
+test('daily journals work without councils at mid-voyage and DAY 99, including full backup restore', async ({ page, browser }) => {
+  const entry = { ...makeEntry('daily', '架空の日常航海'), recordId: 'stable-daily', sourceRecordId: 'parent-daily' };
+  Object.assign(entry.data, {
+    step: 'map', departedOn: '2026-12-07', names: { adventurer: '架空', fairy: '架空' },
+    journals: { '2026-12-08': { gift: '元の贈り物', future: { keep: null } } }
+  });
+  const other = makeEntry('other', '別の架空航海');
+  await page.clock.setFixedTime(new Date('2027-01-25T12:00:00'));
+  await page.goto(origin + '/import-preview.html');
+  await page.evaluate(raw => localStorage.setItem('quete-de-100-jours', raw), raw);
+  await page.getByLabel('航海データのJSON').setInputFiles(fixtureFile([entry, other], 'daily'));
+  await page.getByRole('button', { name: '取り込む' }).click();
+  await expect(page.getByRole('status')).toContainText('現在の航海：架空の日常航海');
+  const original = await readStore(page);
+  await page.getByRole('link', { name: '新版の航海を開く' }).click();
+  await expect(page.getByText('DAY 50 / 100', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '朝の航海日誌', exact: true }).click();
+  await page.getByRole('button', { name: '朝の航海日誌へ' }).click();
+  await page.getByLabel('今の私', { exact: true }).fill('中盤の一言');
+  await page.getByLabel('クエスト 01').fill('中盤のクエスト');
+  await page.getByRole('button', { name: '日誌を保存する' }).click();
+  await expect(page.locator('#notice')).toContainText('保存しました');
+  await page.getByRole('button', { name: '海図へ', exact: true }).click();
+  await page.getByRole('button', { name: '夜の航海日誌', exact: true }).click();
+  await page.getByRole('checkbox', { name: '中盤のクエスト' }).check();
+  await page.getByLabel('今日のタイトル', { exact: true }).fill('中盤の夜');
+  await page.getByRole('button', { name: '日誌を保存する' }).click();
+  await expect(page.locator('#notice')).toContainText('保存しました');
+  await page.getByLabel('相棒からもらった言葉（任意）').fill('中盤の贈り物');
+  await page.getByRole('button', { name: '贈り物を保存する' }).click();
+  await expect(page.locator('#notice')).toContainText('保存しました');
+
+  await page.clock.setFixedTime(new Date('2027-03-15T12:00:00'));
+  await page.reload();
+  await expect(page.getByText('DAY 99 / 100', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '夜の航海日誌', exact: true }).click();
+  const title = page.getByLabel('今日のタイトル', { exact: true });
+  await title.fill('最後の夜');
+  await page.getByRole('button', { name: '日誌を保存する' }).click();
+  await expect(page.locator('#notice')).toContainText('保存しました');
+  await page.getByLabel('日誌の日付').selectOption('50');
+  await expect(title).toHaveValue('中盤の夜');
+  await expect(page.getByLabel('相棒からもらった言葉（任意）')).toHaveValue('中盤の贈り物');
+  await expect(page.getByRole('checkbox', { name: '中盤のクエスト' })).toBeChecked();
+  await title.fill('中盤の夜を再編集');
+  await page.getByRole('button', { name: '日誌を保存する' }).click();
+  await expect(page.locator('#notice')).toContainText('保存しました');
+
+  const saved = await readStore(page);
+  const current = saved.voyages.find(voyage => voyage.id === saved.currentId);
+  expect(current.data).not.toHaveProperty('councils');
+  expect(current.data.journals['2027-01-25'].morning.present).toBe('中盤の一言');
+  expect(current.data.journals['2027-01-25'].evening.title).toBe('中盤の夜を再編集');
+  expect(current.data.journals['2027-03-15'].evening.title).toBe('最後の夜');
+  expect(current.data.journals['2026-12-08']).toEqual(entry.data.journals['2026-12-08']);
+  expect(saved.voyages.filter(voyage => voyage.id !== saved.currentId))
+    .toEqual(original.voyages.filter(voyage => voyage.id !== original.currentId));
+  expect(await page.evaluate(() => localStorage.getItem('quete-de-100-jours'))).toBe(raw);
+
+  await page.goto(origin + '/import-preview.html');
+  const downloaded = page.waitForEvent('download');
+  await page.locator('#export').click();
+  const archive = { name: 'daily.json', mimeType: 'application/json', buffer: await readFile(await (await downloaded).path()) };
+  const clean = await browser.newContext();
+  try {
+    const restore = await clean.newPage();
+    await restore.goto(origin + '/import-preview.html');
+    const picker = restore.getByLabel('航海データのJSON');
+    await picker.setInputFiles(archive);
+    await restore.getByRole('button', { name: '取り込む' }).click();
+    await expect(restore.getByRole('status')).toContainText('現在の航海：架空の日常航海');
+    const restored = await readStore(restore);
+    const withoutLocalIds = voyages => voyages.map(({ id, ...voyage }) => voyage)
+      .sort((a, b) => a.recordId.localeCompare(b.recordId));
+    expect(withoutLocalIds(restored.voyages)).toEqual(withoutLocalIds(saved.voyages));
+    expect(restored.voyages.find(voyage => voyage.id === restored.currentId).recordId).toBe(current.recordId);
+    await picker.setInputFiles(archive);
+    await expect(restore.getByRole('status')).toContainText('すべての航海が登録済みです');
+    expect(await readStore(restore)).toEqual(restored);
+  } finally {
+    await clean.close();
+  }
+});
