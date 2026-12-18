@@ -540,6 +540,16 @@ function councilPreview(number = 2) {
   const previousDetails = disclosure('前週の方針と航海日誌',
     ...previous.quests.map(quest => element('p', quest, 'multiline')), ...records);
   app.querySelector('h1').after(previousDetails);
+  if (useNewStorage) {
+    const treasures = previous.entries
+      .filter(({ evening }) => evening?.treasure?.trim())
+      .map(({ day, date, evening }) => element('p',
+        'DAY ' + day + '　' + date + '\n' + evening.treasure, 'multiline'));
+    previousDetails.after(disclosure('前週の小さな宝物',
+      ...(treasures.length ? treasures : [
+        element('p', 'まだ、この一週間の宝物は記録されていません。')
+      ])));
+  }
   const week = () => quests.map(quest => quest.value());
   if (useNewStorage) {
     const initial = fields.map(field => field.input.value);
