@@ -40,7 +40,13 @@ export function buildPrompt(id, voyage, options = {}) {
     }, /［([^］]+)］/g);
   }
   const island = islands[options.island] ?? [];
-  return fill(prompts[id], {
+  let template = prompts[id];
+  if (id === 'P07' && !morning.quests?.some(quest => quest?.trim())) {
+    template = template
+      .replace('### 今日のクエスト\n\n{今日のクエストとチェック結果}\n\n', '')
+      .replace('- 今日のクエストとチェック結果\n', '');
+  }
+  return fill(template, {
     島の名前: id === 'P02' ? island[0] : destination.name,
     島の問いかけ: island[2],
     島ごとのヒント: island[3],
@@ -62,7 +68,7 @@ export function buildPrompt(id, voyage, options = {}) {
     夜の体の点数: evening.body,
     夜の心の点数: evening.mind,
     今日のクエストとチェック結果: list(morning.quests?.map((quest, index) =>
-      quest && quest + '（' + (evening.checked?.[index] === quest ? '取り組んだ' : '未チェック') + '）')),
+      quest?.trim() && quest + '（' + (evening.checked?.[index] === quest ? '取り組んだ' : '未チェック') + '）')),
     クエストについての自由記述: evening.notes,
     今日の小さな宝物: evening.treasure,
     覚えておきたいこと: evening.memory,
