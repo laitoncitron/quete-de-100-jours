@@ -9,13 +9,15 @@ export default defineConfig({
     { name: 'chromium', use: { browserName: 'chromium' } },
     { name: 'webkit', use: { browserName: 'webkit' } }
   ],
-  use: { trace: 'retain-on-failure' },
-  ...(isCI ? {} : {
-    webServer: {
-      command: 'node serve.mjs',
-      url: 'http://127.0.0.1:48192',
-      reuseExistingServer: false,
-      timeout: 30_000
-    }
-  })
+  reporter: isCI ? [['github'], ['html']] : 'list',
+  use: {
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure'
+  },
+  webServer: {
+    command: 'node serve.mjs',
+    url: 'http://127.0.0.1:48192/import-preview.html',
+    reuseExistingServer: !isCI,
+    timeout: 30_000
+  }
 });
