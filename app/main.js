@@ -527,6 +527,16 @@ function councilPreview(number = 2) {
     const leave = confirmDiscard(ship, ...fields);
     home.onclick = () => runVoyageAction(leave);
     if (!editable) app.append(element('p', '航路会議の記録を読み取れないため、この会議は保存できません。既存の記録は変更していません。現在、この状態の記録を退避する機能は利用できません。ブラウザのデータを削除せず、以前のバックアップがあれば保管してください。', 'panel'));
+    app.append(disclosure('振り返りのヒント（4L）',
+      element('p', '心に留まった問いだけ、自由に書いてみましょう。'),
+      ...[
+        ['LIKED', '今週良かったことは？', 'この一週間、どんなことが嬉しかった？ 何を楽しめた？'],
+        ['LEARNED', '今週手に入れたものは？', '新しく気づいたこと、知ったことは？'],
+        ['LACKED', '足らないと感じたことは？', '何に引っかかった？', '本当はどうしたかった？',
+          'うまくいかなかったと思ったことの中に、実は大切だったことや、役に立っていたことはある？'],
+        ['LONGED FOR', 'これから、どんなことをもっと味わいたい？']
+      ].map(([label, ...questions]) =>
+        element('p', [label, ...questions].join('\n'), 'multiline'))));
     app.append(...fields.map(field => field.wrapper));
   } else {
     previewPage('第2回 航路会議（プレビュー）', 'DAY 9–15', fields);
