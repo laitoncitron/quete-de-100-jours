@@ -5,7 +5,7 @@
 ```sh
 pnpm --dir tests/browser install --frozen-lockfile
 pnpm --dir tests/browser exec playwright install chromium webkit
-pnpm --dir tests/browser exec playwright test --config import-preview.config.mjs
+pnpm --dir tests/browser exec playwright test
 ```
 
 手動で操作する場合は `node tests/browser/serve.mjs` を起動し、Macの隔離プロファイルで `http://127.0.0.1:48192/import-preview.html` を開きます。自動テストと同時に起動しないでください。架空ファイルだけを使います。
