@@ -1,5 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
+const isCI = Boolean(process.env.CI);
+
 export default defineConfig({
   testDir: '.',
   testMatch: 'import-preview.spec.mjs',
@@ -11,6 +13,7 @@ export default defineConfig({
   webServer: {
     command: 'node serve.mjs',
     url: 'http://127.0.0.1:48192',
-    reuseExistingServer: false
+    reuseExistingServer: isCI,
+    timeout: 30_000
   }
 });
