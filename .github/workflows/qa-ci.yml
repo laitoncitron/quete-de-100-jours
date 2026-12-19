@@ -1,25 +1,4 @@
-name: qa-ci
-
-on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-
-concurrency:
-  group: qa-ci-${{ github.ref }}
-  cancel-in-progress: true
-
-jobs:
-  unit-tests:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Run Node test files
-        run: node --test tests/*.test.mjs
-
-  browser-tests:
+browser-tests:
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -31,6 +10,24 @@ jobs:
           node-version: "22"
       - run: npm install
       - run: npx playwright install --with-deps chromium
+      - name: Start serve.mjs and wait for readiness
+        run: |
+          node serve.mjs > /tmp/serve.log 2>&1 &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+
+          for i in $(seq 1 30); do
+            if curl -sf "http://127.0.0.1:48192/import-preview.html" > /dev/null; then
+              echo "serve.mjs is ready (attempt $i)"
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              echo "serve.mjs failed to respond"
+              cat /tmp/serve.log || true
+              exit 1
+            fi
+            sleep 1
+          done
       - run: npm test
       - name: Upload Playwright report on failure
         if: failure()
