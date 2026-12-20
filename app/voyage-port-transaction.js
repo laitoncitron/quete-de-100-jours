@@ -6,6 +6,8 @@ export const firstPortFields = ['whereAmI', 'growing', 'found', 'supply', 'leave
 
 const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
+export class UneditablePortError extends TypeError {}
+
 export function hasReadableFirstPort(data) {
   if (!Object.hasOwn(data, 'ports')) return true;
   if (!isRecord(data.ports)) return false;
@@ -24,8 +26,8 @@ export function canEditFirstPort(departedOn, today = localDate()) {
 
 // The caller must check the current voyage and generation before committing this replacement.
 export function withFirstPort(data, { changes = {}, today = localDate() } = {}) {
-  if (!isReadableVoyage(data) || !hasReadableFirstPort(data) ||
-      !canEditFirstPort(data.departedOn, today) || !isRecord(changes) ||
+  if (!hasReadableFirstPort(data)) throw new UneditablePortError('Existing port data cannot be preserved');
+  if (!isReadableVoyage(data) || !canEditFirstPort(data.departedOn, today) || !isRecord(changes) ||
       !Object.entries(changes).every(([key, value]) =>
         firstPortFields.includes(key) && typeof value === 'string')) {
     throw new TypeError('Invalid or uneditable first port');

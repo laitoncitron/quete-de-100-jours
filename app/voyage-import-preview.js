@@ -1,4 +1,5 @@
 import { hasEditableCouncil, UneditableCouncilError } from './voyage-council-transaction.js';
+import { hasReadableFirstPort, UneditablePortError } from './voyage-port-transaction.js';
 import { isReadableVoyage } from './model.js';
 import { parseVoyageImportJson } from './voyage-import-json.js';
 import { planVoyageArchiveImport } from './voyage-import-plan.js';
@@ -7,7 +8,7 @@ import { validateArchiveEnvelope } from './voyage-import-v2.js';
 export function parseImportFile(source) {
   const parsed = parseVoyageImportJson(source);
   if (isReadableVoyage(parsed)) {
-    validateCouncil(parsed);
+    validateKnownRecords(parsed);
     return { currentId: null, voyages: [{ id: 'legacy-file', data: parsed }] };
   }
 
@@ -23,12 +24,15 @@ export function parseImportFile(source) {
           voyage.sourceRecordId === voyage.recordId))) {
       throw new TypeError('Invalid voyage contents');
     }
-    validateCouncil(voyage.data);
+    validateKnownRecords(voyage.data);
   }
   return archive;
 }
 
-function validateCouncil(data) {
+function validateKnownRecords(data) {
+  if (!hasReadableFirstPort(data)) {
+    throw new UneditablePortError('Existing port data cannot be preserved');
+  }
   if (Array.from({ length: 13 }, (_, index) => index + 2).some(number => !hasEditableCouncil(data, number))) {
     throw new UneditableCouncilError('Existing council data cannot be preserved');
   }
