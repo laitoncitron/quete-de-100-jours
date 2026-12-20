@@ -160,3 +160,41 @@ test('日誌やルールの既知項目が不正なら原本を保持する', ()
   } };
   assert.deepEqual(readVoyage({ getItem: () => JSON.stringify(legitimate) }), legitimate);
 });
+
+test('P07 omits quest section when quests are empty or whitespace-only (#31)', () => {
+  const base = {
+    departedOn: '2026-12-07',
+    destination: { name: '碧の島', future: '海を見る', why: '静かな時間' },
+    names: { fairy: 'ソワ', adventurer: 'れも' },
+    islands: {}
+  };
+  const whitespaceOnly = buildPrompt('P07', {
+    ...base,
+    journals: {
+      '2026-12-08': {
+        morning: { quests: ['', '   ', ''] },
+        evening: { notes: '静かな一日', treasure: '夕焼け' }
+      }
+    }
+  }, { day: 2 });
+  assert.doesNotMatch(whitespaceOnly, /### 今日のクエスト|- 今日のクエストとチェック結果/);
+  assert.match(whitespaceOnly, /今日について、ひとこと。\n静かな一日/);
+  assert.match(whitespaceOnly, /夕焼け/);
+
+  const noMorning = buildPrompt('P07', { ...base, journals: {} }, { day: 2 });
+  assert.doesNotMatch(noMorning, /### 今日のクエスト|- 今日のクエストとチェック結果/);
+
+  const oneQuest = buildPrompt('P07', {
+    ...base,
+    journals: {
+      '2026-12-08': {
+        morning: { quests: ['散歩', '   ', ''] },
+        evening: { checked: ['散歩', '', ''], notes: '一歩前進' }
+      }
+    }
+  }, { day: 2 });
+  assert.match(oneQuest, /### 今日のクエスト/);
+  assert.match(oneQuest, /- 今日のクエストとチェック結果/);
+  assert.match(oneQuest, /散歩（取り組んだ）/);
+  assert.doesNotMatch(oneQuest, /未チェック/);
+});
