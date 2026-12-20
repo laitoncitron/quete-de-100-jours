@@ -540,6 +540,16 @@ function councilPreview(number = 2) {
   const previousDetails = disclosure('前週の方針と航海日誌',
     ...previous.quests.map(quest => element('p', quest, 'multiline')), ...records);
   app.querySelector('h1').after(previousDetails);
+  if (useNewStorage) {
+    const treasures = previous.entries
+      .filter(({ evening }) => evening?.treasure?.trim())
+      .map(({ day, date, evening }) => element('p',
+        'DAY ' + day + '　' + date + '\n' + evening.treasure, 'multiline'));
+    previousDetails.after(disclosure('前週の小さな宝物',
+      ...(treasures.length ? treasures : [
+        element('p', 'まだ、この一週間の宝物は記録されていません。')
+      ])));
+  }
   const week = () => quests.map(quest => quest.value());
   if (useNewStorage) {
     const initial = fields.map(field => field.input.value);
@@ -887,7 +897,7 @@ function eveningForm(record) {
   const saved = record.evening ?? {};
   const body = score('夜の体の調子', saved.body);
   const mind = score('夜の心の調子', saved.mind);
-  const notes = field('今日のクエストについて、ひとこと。', saved.notes, {
+  const notes = field('今日について、ひとこと。', saved.notes, {
     placeholder: 'できたこと、途中のこと、予定を変えた理由など。自由に書いてみましょう。'
   });
   const treasure = field('今日の小さな宝物', saved.treasure);
@@ -897,7 +907,7 @@ function eveningForm(record) {
   const count = element('p', '', 'muted');
   const quests = record.morning?.quests ?? [];
   const checks = quests.map((quest, index) => {
-    if (!quest) return null;
+    if (!quest?.trim()) return null;
     const label = element('label', undefined, 'check');
     const input = element('input');
     input.type = 'checkbox';
@@ -919,14 +929,20 @@ function eveningForm(record) {
   if (morningWish?.trim()) {
     app.append(element('h2', '今朝、思い描いたこと'), element('p', morningWish, 'panel'));
   }
-  app.append(
-    body.group, mind.group, element('h2', '今日のクエスト'),
-    element('p', '朝、決めたことはどうだった？\n少しでも取り組めたら、チェックしよう。', 'multiline'),
-    ...checks.filter(Boolean).map(check => check.label), progress, count, notes.wrapper, element('p', '書きたいことがあれば。', 'muted'),
+  app.append(body.group, mind.group);
+  if (checks.some(Boolean)) {
+    app.append(element('h2', '今日のクエスト'),
+      element('p', '朝、決めたことはどうだった？\n少しでも取り組めたら、チェックしよう。', 'multiline'),
+      ...checks.filter(Boolean).map(check => check.label), progress, count);
+  }
+  app.append(notes.wrapper, element('p', '書きたいことがあれば。', 'muted'),
     treasure.wrapper, memory.wrapper, title.wrapper);
   return { values: () => ({
     body: body.value(), mind: mind.value(),
-    checked: quests.map((quest, index) => checks[index]?.input.checked ? quest : ''),
+    checked: quests.map((quest, index) => {
+      if (checks[index]) return checks[index].input.checked ? quest : '';
+      return quest && saved.checked?.[index] === quest ? quest : '';
+    }),
     notes: notes.value(), treasure: treasure.value(), memory: memory.value(), title: title.value()
   }) };
 }

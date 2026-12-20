@@ -603,3 +603,46 @@ test('daily journals work without councils at mid-voyage and DAY 99, including f
     await clean.close();
   }
 });
+
+test('evening journal omits quest checklist when day has no quests and preserves notes (#31)', async ({ page }) => {
+  const entry = { ...makeEntry('empty-quests', '架空の無クエスト航海'), recordId: 'stable-empty-quests', sourceRecordId: 'parent-empty-quests' };
+  Object.assign(entry.data, {
+    step: 'map',
+    departedOn: '2026-12-07',
+    names: { adventurer: '架空', fairy: '架空' },
+    journals: {
+      '2026-12-08': { morning: { quests: ['昨日のクエスト', '', ''] } },
+      '2026-12-09': { morning: { quests: ['', '   ', ''] } }
+    }
+  });
+  await page.clock.setFixedTime(new Date('2026-12-09T12:00:00'));
+  await page.goto(origin + '/import-preview.html');
+  await page.getByLabel('航海データのJSON').setInputFiles(fixtureFile([entry], 'empty-quests'));
+  await page.getByRole('button', { name: '取り込む' }).click();
+  await expect(page.getByRole('status')).toContainText('現在の航海：架空の無クエスト航海');
+
+  await page.getByRole('link', { name: '新版の航海を開く' }).click();
+  await expect(page.getByText('DAY 3 / 100', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '夜の航海日誌', exact: true }).click();
+
+  await expect(page.getByRole('heading', { name: '今日のクエスト' })).toHaveCount(0);
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  const notes = page.getByLabel('今日について、ひとこと。', { exact: true });
+  await expect(notes).toBeVisible();
+  await notes.fill('静かな夜');
+  await page.getByRole('button', { name: '日誌を保存する' }).click();
+  await expect(page.locator('#notice')).toContainText('保存しました');
+
+  await page.reload();
+  await page.getByRole('button', { name: '夜の航海日誌', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '今日のクエスト' })).toHaveCount(0);
+  await expect(page.getByLabel('今日について、ひとこと。', { exact: true })).toHaveValue('静かな夜');
+
+  await page.getByLabel('日誌の日付').selectOption('2');
+  await expect(page.getByRole('heading', { name: '今日のクエスト' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: '昨日のクエスト' })).toBeVisible();
+
+  const saved = await readStore(page);
+  const current = saved.voyages.find(voyage => voyage.id === saved.currentId);
+  expect(current.data.journals['2026-12-09'].evening.notes).toBe('静かな夜');
+});
