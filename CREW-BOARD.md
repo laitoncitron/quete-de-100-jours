@@ -2,20 +2,20 @@
 
 ## 今週の担当キュー｜Cycle_3（2026-12-20〜）
 
-更新：2026-12-20 JST／PMOぺるる。PMOは2時間ごとの定時巡回と随時の「よーいどん！」で全体を確認し、担当キューを最新化。Cycle_3の正式範囲・マイルストーン紐付けは未確認。
+更新：2026-12-20 JST／PMOぺるる。PMOは2時間ごとの定時巡回と随時の「よーいどん！」で全体を確認し、担当キューを最新化。Cycle_3マイルストーン番号は3（PO確認）。正式な開発範囲・各Issueの紐付けは航路会議で確定・反映する。
 BA・DEVは2時間ごとの定時起動＋POの随時声かけで、自分宛ての行と指定チケット・パスから作業。QA各担当はPOの手動起動で同じ範囲を確認。結果は該当Issue/PRと自分の行に簡潔に記録。
 PMOのみ全体巡回し、必要な作業を集めて割り振る。担当は既存依頼の続行に次のPMO巡回やPOの合図を待たない。担当キューに実行可能な仕事がなければ終了。
 掲載＝受領ではない。未確定仕様の実装、重いローカルコマンド、無断マージ・リリースは禁止。既存の品質ゲートを維持。
 
 | 担当 | 対象 | 最小参照パス | 次の行動（起動時の依頼） |
 | --- | --- | --- | --- |
-| PMO ぺるる | [PR #81](https://github.com/laitoncitron/quete-de-100-jours/pull/81) [PR #82](https://github.com/laitoncitron/quete-de-100-jours/pull/82) [PR #83](https://github.com/laitoncitron/quete-de-100-jours/pull/83) | 各PR・CI・レビュー | 最新head・統合差分・独立QA・CIを照合し、マージ判定。PO仕事箱へ必要分だけ集約。 |
+| PMO ぺるる | [PR #81](https://github.com/laitoncitron/quete-de-100-jours/pull/81) [PR #82](https://github.com/laitoncitron/quete-de-100-jours/pull/82) [PR #83](https://github.com/laitoncitron/quete-de-100-jours/pull/83) | 各PR・CI・レビュー | 3件最新headのCI成功・技術的mergeable確認済み。部門対応待ち（#81統合差分、#82/#83独立QA）。更新後再判定。 |
 | BA エル | [#11](https://github.com/laitoncitron/quete-de-100-jours/issues/11) [#13](https://github.com/laitoncitron/quete-de-100-jours/issues/13) | `docs/features/save-point.md` | #11の目的地・キャッチコピー表示の残条件と対応案、#13のW1a/W1b以外の提供範囲を整理。 |
 | BA エル | [#15](https://github.com/laitoncitron/quete-de-100-jours/issues/15) | `docs/features/port-of-call.md` | FIRST PORT採用保存方式・FP-08〜10の残仕様を確定するためDEV/QAへ差分確認。 |
-| DEV パスカル | [PR #81](https://github.com/laitoncitron/quete-de-100-jours/pull/81) [PR #82](https://github.com/laitoncitron/quete-de-100-jours/pull/82) [PR #83](https://github.com/laitoncitron/quete-de-100-jours/pull/83) | `app/main.js`, `app/style.css` の各差分 | 最新mainとの統合差分を確認し必要な修正のみ対応、再レビュー対象SHAを明示。 |
-| QA ノア（設計・レビュー） | [PR #81](https://github.com/laitoncitron/quete-de-100-jours/pull/81) [PR #82](https://github.com/laitoncitron/quete-de-100-jours/pull/82) [PR #83](https://github.com/laitoncitron/quete-de-100-jours/pull/83) | 各PR差分、R-03/R-04/R-05該当仕様 | #81既存レビューを再利用、#82/#83独立レビュー・統合後の品質条件を整理。 |
-| QA オニキス（自動化） | [#31](https://github.com/laitoncitron/quete-de-100-jours/issues/31) [PR #81](https://github.com/laitoncitron/quete-de-100-jours/pull/81) [PR #83](https://github.com/laitoncitron/quete-de-100-jours/pull/83) | `tests/`、`qa-ci` | #84/#85/#89統合後の回帰・順次マージ時のCI確認、必要なら追加テストと最短PO実行コマンド。 |
-| QA ミカ（手動・探索） | [#11](https://github.com/laitoncitron/quete-de-100-jours/issues/11) [#12](https://github.com/laitoncitron/quete-de-100-jours/issues/12) [#29](https://github.com/laitoncitron/quete-de-100-jours/issues/29) [#66](https://github.com/laitoncitron/quete-de-100-jours/issues/66) | 各Issueの既存受入証跡 | 実施済みを除き、自然な利用で確認できる残条件・iOS差分確認を最小化。架空データのみで破壊的検証。 |
+| DEV パスカル | [PR #81](https://github.com/laitoncitron/quete-de-100-jours/pull/81) [PR #82](https://github.com/laitoncitron/quete-de-100-jours/pull/82) [PR #83](https://github.com/laitoncitron/quete-de-100-jours/pull/83) | `app/main.js`, `app/style.css` の各差分 | 優先：最新main c643af0f との統合差分を確認。#81先行提供候補、必要な修正のみ・head/統合証跡を記録。#82/#83も確認。 |
+| QA ノア（設計・レビュー） | [PR #81](https://github.com/laitoncitron/quete-de-100-jours/pull/81) [PR #82](https://github.com/laitoncitron/quete-de-100-jours/pull/82) [PR #83](https://github.com/laitoncitron/quete-de-100-jours/pull/83) | 各PR差分、R-03/R-04/R-05該当仕様 | #82/#83の独立差分レビューを先行（4cf9f3b / ff5f144）。#81（44aa1d9）は既存QAを再利用しDEV統合差分後に必要箇所のみ再評価。 |
+| QA オニキス（自動化） | [#31](https://github.com/laitoncitron/quete-de-100-jours/issues/31) [PR #81](https://github.com/laitoncitron/quete-de-100-jours/pull/81) [PR #83](https://github.com/laitoncitron/quete-de-100-jours/pull/83) | `tests/`、`qa-ci` | DEV統合結果待ち。#31の既存回帰を再利用し、必要な追加自動化・CI確認のみ次の手動起動で実施。 |
+| QA ミカ（手動・探索） | [#11](https://github.com/laitoncitron/quete-de-100-jours/issues/11) [#12](https://github.com/laitoncitron/quete-de-100-jours/issues/12) [#29](https://github.com/laitoncitron/quete-de-100-jours/issues/29) [#66](https://github.com/laitoncitron/quete-de-100-jours/issues/66) | 各Issueの既存受入証跡 | 待機可。残条件・iOS差分の探索が必要になった時のみ起動。実施済み証跡を再利用、架空データのみで破壊的検証。 |
 | PMO ぺるる | [#27](https://github.com/laitoncitron/quete-de-100-jours/issues/27) [#65](https://github.com/laitoncitron/quete-de-100-jours/issues/65) [#12](https://github.com/laitoncitron/quete-de-100-jours/issues/12) [#29](https://github.com/laitoncitron/quete-de-100-jours/issues/29) [#66](https://github.com/laitoncitron/quete-de-100-jours/issues/66) | 各Issueの最新引継ぎコメント | 技術QA・既存PO証跡・残条件を照合して管理終了可否を判定（再依頼なし）。 |
 
 広報れと：公開開発側の個別依頼なし。従来の起動方法を維持し、PMOからの必要な依頼を対象とする。
@@ -36,8 +36,8 @@ QA待ちでもBA・DEVは依存のない確定済み作業を継続。独立QA�
 
 ### 提供待ち・後続仕様
 
-- [PR #81](https://github.com/laitoncitron/quete-de-100-jours/pull/81)（#13 W1b）：独立差分QA・DEV代表検証報告あり。Open、最新mainとの統合・CIの再確認後にPMO判定。
-- [PR #82](https://github.com/laitoncitron/quete-de-100-jours/pull/82)（#78）、[PR #83](https://github.com/laitoncitron/quete-de-100-jours/pull/83)（#68）：Open、DEV検証・CI成功報告あり。独立QA残。#68の任意入力案内は別提供候補。
+- [PR #81](https://github.com/laitoncitron/quete-de-100-jours/pull/81)（#13 W1b）：独立差分QA・DEV代表検証報告あり。Open、head CI成功、最新mainとの統合差分確認残（PMO部門対応待ち）。
+- [PR #82](https://github.com/laitoncitron/quete-de-100-jours/pull/82)（#78）、[PR #83](https://github.com/laitoncitron/quete-de-100-jours/pull/83)（#68）：Open、DEV検証・head CI成功を確認。独立QA・統合差分残（PMO部門対応待ち）。#68の任意入力案内は別提供候補。
 - [#13](https://github.com/laitoncitron/quete-de-100-jours/issues/13)：[PR #85](https://github.com/laitoncitron/quete-de-100-jours/pull/85)（W1a）merged、4Lは#81、MVL等の残範囲はBA整理。[#14](https://github.com/laitoncitron/quete-de-100-jours/issues/14)の未提供範囲も別管理。
 - [#31](https://github.com/laitoncitron/quete-de-100-jours/issues/31)：[PR #84](https://github.com/laitoncitron/quete-de-100-jours/pull/84)・[PR #89](https://github.com/laitoncitron/quete-de-100-jours/pull/89) merged（専用恒久回帰テストあり）。統合確認と完了条件の照合残。
 - [#15](https://github.com/laitoncitron/quete-de-100-jours/issues/15)：DAY29のFIRST PORT先行準備。採用方式の仕様確定・QA差分評価・PMO時期調整が残る。後続#74〜#77は別管理。
