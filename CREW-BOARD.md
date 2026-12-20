@@ -19,10 +19,10 @@
 | DEV パスカル | [#15](https://github.com/laitoncitron/quete-de-100-jours/issues/15) [#11](https://github.com/laitoncitron/quete-de-100-jours/issues/11) | 各Issueと指定仕様 | #15の確定済み型・境界・保存候補を [draft PR #93](https://github.com/laitoncitron/quete-de-100-jours/pull/93) ae78b43へ（画面/保存/コピー/正常JSON接続候補）。Node61/61・構文成功、ノア設計/差分・オニキスE2E追加/CI・実IDB/実機未確認、draft維持。#11はBA決定待ち。 |
 | DEV パスカル | [PR #81](https://github.com/laitoncitron/quete-de-100-jours/pull/81) [PR #82](https://github.com/laitoncitron/quete-de-100-jours/pull/82) [PR #83](https://github.com/laitoncitron/quete-de-100-jours/pull/83) | `app/main.js`、`app/style.css`差分 | 再取得で3件ともmergeable=true/clean、最新main 07bfe44との差は運用文書のみ。旧head/CI維持、#81先行、#82/#83は先行公開後PMO再判定。 |
 | QA ノア（設計・レビュー） | [#31](https://github.com/laitoncitron/quete-de-100-jours/issues/31) | R-04、PR #84/#89、既存証跡 | PO表示受入済み。既存QA証跡を照合して最終品質評価・終了推奨をIssueに追記。再テスト不要、懸念があれば明示。 |
-| QA ノア（次の仕様） | [#15](https://github.com/laitoncitron/quete-de-100-jours/issues/15) | `docs/features/port-of-call.md`、#15 | DEV設計照合依頼あり。draft PR #93 c4e5eb5 の型・異常境界・コピー・JSON preflightを先行レビュー。BA確定と未確定を区別し、公開前必須・事後確認・再利用証跡を分ける。 |
-| QA オニキス（自動化） | [PR #82](https://github.com/laitoncitron/quete-de-100-jours/pull/82) [PR #83](https://github.com/laitoncitron/quete-de-100-jours/pull/83)、[#15](https://github.com/laitoncitron/quete-de-100-jours/issues/15) | `tests/`、qa-ci | 待機可。順次提供後の統合CI確認・確定仕様に必要な追加自動化のみ。既存テストの反復や不要なローカル操作依頼はしない。 |
+| QA ノア（次の仕様） | [#15](https://github.com/laitoncitron/quete-de-100-jours/issues/15) | `docs/features/port-of-call.md`、#15 | DEV設計照合依頼あり。draft PR #93 ae78b43 の型・異常境界・画面/保存/コピー/JSON接続を独立レビュー。BA確定と未確定を区別し、公開前必須・事後確認・再利用証跡を分ける。 |
+| QA オニキス（自動化） | [PR #82](https://github.com/laitoncitron/quete-de-100-jours/pull/82) [PR #83](https://github.com/laitoncitron/quete-de-100-jours/pull/83)、[#15](https://github.com/laitoncitron/quete-de-100-jours/issues/15) | `tests/`、qa-ci | PR #93 ae78b43 のDAY28/29/49/50・保存/コピー・実IDB/JSON回帰を追加、CI確認。#82/#83は順次提供後の統合CI確認。既存テストの反復や不要なローカル操作依頼はしない。 |
 | QA ミカ（手動・探索） | [#11](https://github.com/laitoncitron/quete-de-100-jours/issues/11) [#15](https://github.com/laitoncitron/quete-de-100-jours/issues/15) | 各Issue・指定仕様・既存証跡 | 待機可。変更固有の境界・iOS差分・探索が必要になった場合のみ起動。架空データで検証し実記録を保護。 |
-| PMO ぺるる | [PR #81](https://github.com/laitoncitron/quete-de-100-jours/pull/81) [PR #82](https://github.com/laitoncitron/quete-de-100-jours/pull/82) [PR #83](https://github.com/laitoncitron/quete-de-100-jours/pull/83) | PR最新判定・CI | #81のマージOK失効（mergeable=false）、3件ともDEV原因確認待ち。既存独立QA/CIは保持し統合後再判定。 |
+| PMO ぺるる | [PR #81](https://github.com/laitoncitron/quete-de-100-jours/pull/81) [PR #82](https://github.com/laitoncitron/quete-de-100-jours/pull/82) [PR #83](https://github.com/laitoncitron/quete-de-100-jours/pull/83) | PR最新判定・CI | #81はPMO再取得でmergeable=true、既存QA/CIと文書のみのmain差分を照合しマージOK復帰。#82/#83は先行マージ後再判定。 |
 | PMO ぺるる・エル・パスカル | [#47](https://github.com/laitoncitron/quete-de-100-jours/issues/47) | #47と既存設計 | Cycle_4をリファクタリングのドック週として準備。範囲・到達条件・回帰・負担を整理。Cycle_3は計画、機能追加をCycle_4に確約しない。 |
 | PMO ぺるる・関係部門 | [#49](https://github.com/laitoncitron/quete-de-100-jours/issues/49) | #49と今週の対象PR | チェックリストのパイロットを継続、実際の効果と負担を週末に確認。 |
 | 広報 れと | 個別依頼なし | 工房新聞・既存広報ルール | 既存の活動を維持。PMOから必要な依頼がある時のみ開発側を参照。 |
@@ -39,8 +39,8 @@
 
 ### PR提供待ち（Cycle_2からの残り）
 
-- [PR #81](https://github.com/laitoncitron/quete-de-100-jours/pull/81)（#13 W1b）：head `d64fa7d`、前回マージOK失効（mergeable=false）、DEV対応待ち。公開後の受入は通常利用で4L開閉と自由記述確認。
-- [PR #82](https://github.com/laitoncitron/quete-de-100-jours/pull/82)（#78）head `3d25bef`、[PR #83](https://github.com/laitoncitron/quete-de-100-jours/pull/83)（#68）head `c65d235`：独立QA・CI合格済み、mergeable=falseのためDEV確認・順次再判定待ち。実機Safariは未実施、軽微な残条件として後で確認。
+- [PR #81](https://github.com/laitoncitron/quete-de-100-jours/pull/81)（#13 W1b）：head `d64fa7d`、マージOK復帰、PO最終マージ待ち。公開後の受入は通常利用で4L開閉と自由記述確認。
+- [PR #82](https://github.com/laitoncitron/quete-de-100-jours/pull/82)（#78）head `3d25bef`、[PR #83](https://github.com/laitoncitron/quete-de-100-jours/pull/83)（#68）head `c65d235`：独立QA・CI合格済み、DEV再取得でclean、#81提供後にPMO順次再判定。実機Safariは未実施、軽微な残条件として後で確認。
 - #81/#82/#83とも最新headでqa-ci・Pages PR build成功。コードが変わった場合は差分とCIを再照合。実機未実施を合格扱いしない。
 
 ### 運用・後続候補（今週の着手確約なし）
