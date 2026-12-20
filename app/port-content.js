@@ -20,7 +20,7 @@ export const firstPortSections = [
 ];
 
 // savedOn is supplied only when copying a confirmed record, not an unsaved draft.
-export function firstPortCopyText({ departedOn, values, copiedOn = localDate(), savedOn } = {}) {
+export function firstPortCopyText({ departedOn, values, copiedOn = localDate(), savedOn, draft = false } = {}) {
   if (!isCalendarDate(departedOn) || !isCalendarDate(copiedOn) ||
       (savedOn !== undefined && !isCalendarDate(savedOn))) {
     throw new TypeError('Invalid port copy date');
@@ -37,7 +37,7 @@ export function firstPortCopyText({ departedOn, values, copiedOn = localDate(), 
     'FIRST PORT／最初の寄港地',
     '節目：' + dateForDay(departedOn, firstPortDay) + '（DAY29）',
     '対象期間：第1〜4週（DAY2〜29）',
-    ...(savedOn === undefined ? [] : ['保存日：' + savedOn]),
+    ...(draft ? ['下書き（未保存）'] : savedOn === undefined ? [] : ['保存日：' + savedOn]),
     'コピー日：' + copiedOn
   ].join('\n');
   return [heading, ...sections].join('\n\n');

@@ -18,7 +18,9 @@ test('copy uses the six confirmed fields in screen order and preserves exact tex
 
 test('blank notes produce no copy and a draft has no inferred save date', () => {
   assert.equal(firstPortCopyText({ ...dates, values: { whereAmI: '  ' } }), '');
-  assert.equal(firstPortCopyText({ ...dates, values: { whereAmI: '架空' } }).includes('保存日'), false);
+  const draft = firstPortCopyText({ ...dates, values: { whereAmI: '架空' }, draft: true });
+  assert.equal(draft.includes('保存日'), false);
+  assert.match(draft, /下書き（未保存）/);
 });
 
 test('invalid date cannot masquerade as a saved date', () => {

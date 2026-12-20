@@ -533,6 +533,16 @@ function councilPreview(number = 2) {
     const leave = confirmDiscard(ship, ...fields);
     home.onclick = () => runVoyageAction(leave);
     if (!editable) app.append(element('p', '航路会議の記録を読み取れないため、この会議は保存できません。既存の記録は変更していません。現在、この状態の記録を退避する機能は利用できません。ブラウザのデータを削除せず、以前のバックアップがあれば保管してください。', 'panel'));
+    app.append(disclosure('振り返りのヒント（4L）',
+      element('p', '心に留まった問いだけ、自由に書いてみましょう。'),
+      ...[
+        ['LIKED', '今週良かったことは？', 'この一週間、どんなことが嬉しかった？ 何を楽しめた？'],
+        ['LEARNED', '今週手に入れたものは？', '新しく気づいたこと、知ったことは？'],
+        ['LACKED', '足らないと感じたことは？', '何に引っかかった？', '本当はどうしたかった？',
+          'うまくいかなかったと思ったことの中に、実は大切だったことや、役に立っていたことはある？'],
+        ['LONGED FOR', 'これから、どんなことをもっと味わいたい？']
+      ].map(([label, ...questions]) =>
+        element('p', [label, ...questions].join('\n'), 'multiline'))));
     app.append(...fields.map(field => field.wrapper));
   } else {
     previewPage('第2回 航路会議（プレビュー）', 'DAY 9–15', fields);
@@ -613,13 +623,13 @@ function openTodayJournal(openSavedJournal) {
 
 function firstPort() {
   if (!useNewStorage || voyageDay(voyage.departedOn) < firstPortDay) return map();
-  page('Première escale / FIRST PORT / 最初の寄港地', 'DAY29 / 100・第1〜4週（DAY2〜29）');
+  page('Première escale / FIRST PORT / 最初の寄港地', 'DAY29 / 100・第1〜4週（DAY2〜29）', 'portpage');
   app.append(element('p', '船を降りて、ここまでの航路を眺めよう。'),
     element('p', 'まだ、行き先を決め直さなくていい。見えてきたものを、よく見よう。'),
     element('p', 'すべて埋めなくても、大丈夫。'), destinationCard());
   const back = () => map(4);
   if (!hasReadableFirstPort(voyage)) {
-    app.append(element('p', '寄港地の記録を読み取れないため、更新できません。既存の記録は変更していません。ブラウザのデータを削除しないでください。', 'panel'));
+    app.append(element('p', '寄港地の記録を読み取れないため、更新できません。既存の記録は変更していません。現在、この状態の記録を退避する機能は利用できません。ブラウザのデータを削除せず、以前のバックアップがあれば保管してください。', 'panel'));
     actions(button('海図へ戻る', back, 'secondary'));
     return;
   }
@@ -631,7 +641,12 @@ function firstPort() {
   const fields = [];
   const editable = canEditFirstPort(voyage.departedOn);
   if (!editable) app.append(element('p', 'この港は閲覧できます。記入期間は終了しました。', 'muted'));
-  if (editable || saved) {
+  const hasSavedText = firstPortSections.some(section => section.fields.some(({ key }) =>
+    typeof saved?.[key] === 'string' && saved[key].trim()));
+  if (!editable && saved && !hasSavedText) {
+    app.append(element('p', '記録済み・記入内容はありません。', 'panel'));
+  }
+  if (editable || hasSavedText) {
     for (const section of firstPortSections) {
       app.append(element('h2', section.title));
       for (const { key, title, label, hint } of section.fields) {
@@ -687,7 +702,7 @@ function firstPort() {
 
   const copy = button('振り返りをコピー', () => {
     const text = firstPortCopyText({ departedOn: voyage.departedOn, values: copyValues(),
-      savedOn: dirty() ? undefined : saved?.savedOn });
+      savedOn: dirty() ? undefined : saved?.savedOn, draft: dirty() || !saved });
     if (!text) {
       notice.textContent = '記入された内容はありません。';
       return;
@@ -703,8 +718,11 @@ function firstPort() {
     const allowed = editable && canEditFirstPort(voyage.departedOn, localDate(now));
     if (saveButton) saveButton.hidden = !allowed;
     for (const field of fields) field.input.readOnly = !allowed || saving;
-    boundary.hidden = allowed || !editable;
-    if (!allowed && editable) {
+    const canRevisit = !editable && canEditFirstPort(voyage.departedOn, localDate(now));
+    boundary.hidden = allowed || (!editable && !canRevisit);
+    if (canRevisit) {
+      boundary.textContent = '記入期間内です。編集する場合は海図からこの港を開き直してください。';
+    } else if (!allowed && editable) {
       boundary.textContent = day >= 50
         ? '次の寄港日を迎えました。この港ではもう記入できません。入力した内容はコピーして残せます。'
         : 'この港はDAY29から記入できます。入力した内容はコピーして残せます。';
@@ -713,7 +731,7 @@ function firstPort() {
     clearTimeout(mapDateTimer);
     mapDateTimer = setTimeout(refreshMapDate, midnight.getTime() - now.getTime());
   };
-  if (editable) refreshMapDate();
+  refreshMapDate();
 }
 
 function map(returnWeek) {
@@ -788,7 +806,11 @@ function map(returnWeek) {
       lockedMessage.textContent = currentDay === 1
         ? '朝と夜の日誌は、翌日の DAY 2 から開けます。'
         : '当日の日誌は準備中です。過去の日誌は海図の日付から開けます。';
-      if (firstPortControl) firstPortControl.disabled = currentDay < firstPortDay;
+      if (firstPortControl) {
+        firstPortControl.disabled = currentDay < firstPortDay;
+        const recorded = hasReadableFirstPort(voyage) && Object.hasOwn(voyage.ports ?? {}, firstPortDay);
+        firstPortControl.textContent = '⚓ FIRST PORT（DAY29）' + (recorded ? ' 記録済み' : '');
+      }
       for (const { number, control } of councilPreviews) control.disabled = !canOpenCouncil(number, currentDay);
       for (const { day, cell } of cells) {
         cell.disabled = day === 9 && showsDayNinePreview
