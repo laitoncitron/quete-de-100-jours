@@ -22,3 +22,8 @@ select:focus-visible, summary:focus-visible { outline: 3px solid var(--blue); ou
 
 header { flex-wrap: wrap; gap: 8px 12px; }
 .header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.port-week { display: flex; gap: 8px; align-items: flex-start; }
+.port-week > details { flex: 1; min-width: 0; }
+.port-week > button { flex-shrink: 0; margin-top: 8px; font-size: .85rem; }
+@media(max-width: 540px) { .port-week { flex-wrap: wrap; justify-content: flex-end; } .port-week > details { flex-basis: 100%; } .port-week > button { margin-top: 0; } }
