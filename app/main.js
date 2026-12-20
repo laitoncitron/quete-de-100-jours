@@ -549,7 +549,16 @@ function councilPreview(number = 2) {
       element('p', [label, ...values.filter(Boolean)].join('\n'), 'multiline'))));
   const previousDetails = disclosure('前週の方針と航海日誌',
     ...previous.quests.map(quest => element('p', quest, 'multiline')), ...records);
-  app.querySelector('h1').after(previousDetails);
+  if (useNewStorage) {
+    const destination = voyage.destination ?? {};
+    const card = element('section', undefined, 'panel');
+    if (destination.name?.trim()) card.append(element('h2', destination.name, 'multiline'));
+    if (destination.tagline?.trim()) card.append(element('p', destination.tagline, 'multiline'));
+    if (card.childElementCount) card.prepend(element('small', 'MY DESTINATION'));
+    app.querySelector('h1').nextElementSibling.after(...(card.childElementCount ? [card] : []), previousDetails);
+  } else {
+    app.querySelector('h1').after(previousDetails);
+  }
   if (useNewStorage) {
     const treasures = previous.entries
       .filter(({ evening }) => evening?.treasure?.trim())
