@@ -2,8 +2,9 @@
 
 ## 今週の担当キュー｜Cycle_3（2026-12-20〜）
 
-更新：2026-12-20 JST／PMOぺるる。次の起動合図で状況を再確認。Cycle_3の正式範囲・マイルストーン紐付けは未確認。
-各担当は自分宛ての行と指定チケット・パスのみ確認し、結果を該当Issue/PRと自分の行に簡潔に記録。詳細・証跡はIssue/PRが正本。
+更新：2026-12-20 JST／PMOぺるる。PMOは2時間ごとの定時巡回と随時の「よーいどん！」で全体を確認し、担当キューを最新化。Cycle_3の正式範囲・マイルストーン紐付けは未確認。
+BA・DEVは2時間ごとの定時起動＋POの随時声かけで、自分宛ての行と指定チケット・パスから作業。QA各担当はPOの手動起動で同じ範囲を確認。結果は該当Issue/PRと自分の行に簡潔に記録。
+PMOのみ全体巡回し、必要な作業を集めて割り振る。担当は既存依頼の続行に次のPMO巡回やPOの合図を待たない。担当キューに実行可能な仕事がなければ終了。
 掲載＝受領ではない。未確定仕様の実装、重いローカルコマンド、無断マージ・リリースは禁止。既存の品質ゲートを維持。
 
 | 担当 | 対象 | 最小参照パス | 次の行動（起動時の依頼） |
@@ -17,8 +18,9 @@
 | QA ミカ（手動・探索） | [#11](https://github.com/laitoncitron/quete-de-100-jours/issues/11) [#12](https://github.com/laitoncitron/quete-de-100-jours/issues/12) [#29](https://github.com/laitoncitron/quete-de-100-jours/issues/29) [#66](https://github.com/laitoncitron/quete-de-100-jours/issues/66) | 各Issueの既存受入証跡 | 実施済みを除き、自然な利用で確認できる残条件・iOS差分確認を最小化。架空データのみで破壊的検証。 |
 | PMO ぺるる | [#27](https://github.com/laitoncitron/quete-de-100-jours/issues/27) [#65](https://github.com/laitoncitron/quete-de-100-jours/issues/65) [#12](https://github.com/laitoncitron/quete-de-100-jours/issues/12) [#29](https://github.com/laitoncitron/quete-de-100-jours/issues/29) [#66](https://github.com/laitoncitron/quete-de-100-jours/issues/66) | 各Issueの最新引継ぎコメント | 技術QA・既存PO証跡・残条件を照合して管理終了可否を判定（再依頼なし）。 |
 
-広報れと：公開開発側の個別依頼なし。新しい起動依頼がある場合のみ対象を指定する。
-DEV/QAの作業は依存のない範囲で並行可。未完成の仕様や重大な品質残条件は後回しにしない。
+広報れと：公開開発側の個別依頼なし。従来の起動方法を維持し、PMOからの必要な依頼を対象とする。
+QA待ちでもBA・DEVは依存のない確定済み作業を継続。独立QA・重大な品質残条件・PO最終マージは省略しない。
+振り返り・航路会議は通常の担当キュー運用と別に、各部門が独立した視点で参加する。
 担当キューにないバックログは、勝手に今週の着手対象にしない。
 
 ## 未完了引き継ぎ
