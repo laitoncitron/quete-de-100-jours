@@ -23,6 +23,9 @@ select:focus-visible, summary:focus-visible { outline: 3px solid var(--blue); ou
 header { flex-wrap: wrap; gap: 8px 12px; }
 .header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
+.check { overflow-wrap: anywhere; }
+.check input[type=checkbox] { flex-shrink: 0; }
+
 .port-week { position: relative; display: flow-root; }
 .port-week > details > summary { padding-right: 13rem; min-height: 38px; }
 .port-week > button { position: absolute; right: 12px; top: 13px; font-size: .85rem; max-width: calc(100% - 24px); }
