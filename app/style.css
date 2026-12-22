@@ -25,3 +25,13 @@ header { flex-wrap: wrap; gap: 8px 12px; }
 
 .check { overflow-wrap: anywhere; }
 .check input[type=checkbox] { flex-shrink: 0; }
+
+.port-week { position: relative; display: flow-root; }
+.port-week > details > summary { padding-right: 13rem; min-height: 38px; }
+.port-week > button { position: absolute; right: 12px; top: 13px; font-size: .85rem; max-width: calc(100% - 24px); }
+@media(max-width: 540px) {
+  .port-week > details > summary { padding-right: 0; padding-bottom: 52px; }
+  .port-week > button { top: 44px; }
+}
+.portpage { background: #FBF4E6; border-color: #DEC69D; color: #294E59; }
+.portpage h2 { border-bottom: 1px solid #DEC69D; border-left: 4px solid #538E91; padding-left: .5rem; }

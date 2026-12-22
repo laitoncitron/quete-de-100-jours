@@ -1,4 +1,5 @@
 import { UneditableCouncilError } from './voyage-council-transaction.js';
+import { UneditablePortError } from './voyage-port-transaction.js';
 import { VoyageProvenanceConflict } from './voyage-import-plan.js';
 import { commitImport, parseImportFile, previewImport } from './voyage-import-preview.js';
 import { writeVoyageArchiveEnvelope } from './voyage-import-v2.js';
@@ -85,6 +86,10 @@ file.onchange = async () => {
     file.value = '';
     if (error instanceof UneditableCouncilError) {
       status.textContent = '航路会議の記録を保持できない形式です。記録は更新していません。';
+      return;
+    }
+    if (error instanceof UneditablePortError) {
+      status.textContent = '寄港地の記録を保持できない形式です。記録は更新していません。';
       return;
     }
     status.textContent = error instanceof VoyageProvenanceConflict

@@ -646,3 +646,277 @@ test('evening journal omits quest checklist when day has no quests and preserves
   const current = saved.voyages.find(voyage => voyage.id === saved.currentId);
   expect(current.data.journals['2026-12-09'].evening.notes).toBe('静かな夜');
 });
+
+test('FIRST PORT opens on DAY 29, saves with unknown fields preserved, copies confirmed/draft text, and locks on DAY 50 (#15)', async ({ page }) => {
+  const entry = { ...makeEntry('port-boundary', '架空の寄港地航海'), recordId: 'stable-port-boundary', sourceRecordId: 'parent-port-boundary' };
+  Object.assign(entry.data, {
+    step: 'map',
+    departedOn: '2026-12-07',
+    names: { adventurer: '架空', fairy: '架空' },
+    ports: {
+      '29': { futurePortNote: 'keep-29' },
+      '50': { futureDraft: 'keep-50' }
+    }
+  });
+
+  // DAY 28: FIRST PORT button is not open yet
+  await page.clock.setFixedTime(new Date('2027-01-03T12:00:00'));
+  await page.goto(origin + '/import-preview.html');
+  await page.getByLabel('航海データのJSON').setInputFiles(fixtureFile([entry], 'port-boundary'));
+  await page.getByRole('button', { name: '取り込む' }).click();
+  await expect(page.getByRole('status')).toContainText('現在の航海：架空の寄港地航海');
+  await page.getByRole('link', { name: '新版の航海を開く' }).click();
+  await expect(page.getByText('DAY 28 / 100', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '⚓ FIRST PORT（DAY29）' })).toBeDisabled();
+
+  // DAY 29: FIRST PORT opens, saves, preserves unknown fields, and copies confirmed vs draft text
+  await page.clock.setFixedTime(new Date('2027-01-04T12:00:00'));
+  await page.reload();
+  await expect(page.getByText('DAY 29 / 100', { exact: true })).toBeVisible();
+  const portButton = page.getByRole('button', { name: '⚓ FIRST PORT（DAY29）' });
+  await expect(portButton).toBeVisible();
+  await portButton.click();
+  await expect(page.getByRole('heading', { name: 'Première escale / FIRST PORT / 最初の寄港地' })).toBeVisible();
+
+  await page.getByLabel('今、私はどこにいる？', { exact: true }).fill('港で深呼吸');
+  await page.getByLabel('ここまでの4週間の旅。どんな旅でしたか？ 名前をつけるとしたら、どんな名前をつけますか？', { exact: true }).fill('静かな湾');
+  await page.getByRole('button', { name: '保存する' }).click();
+  await expect(page.locator('#notice')).toContainText('保存しました');
+  await expect(page.getByText('保存日：2027-01-04', { exact: true })).toBeVisible();
+
+  const dialog = page.locator('dialog#prompt');
+  const promptTextarea = dialog.locator('textarea');
+  await page.getByRole('button', { name: '振り返りをコピー' }).click();
+  await expect(dialog).toBeVisible();
+  await expect(promptTextarea).toHaveValue(/FIRST PORT／最初の寄港地/);
+  await expect(promptTextarea).toHaveValue(/節目：2027-01-04（DAY29）/);
+  await expect(promptTextarea).toHaveValue(/保存日：2027-01-04/);
+  await expect(promptTextarea).toHaveValue(/コピー日：2027-01-04/);
+  await expect(promptTextarea).toHaveValue(/港で深呼吸/);
+  await expect(promptTextarea).toHaveValue(/静かな湾/);
+  await page.locator('#close').click();
+
+  // Dirty draft copy omits savedOn and includes draft text without saving
+  await page.getByLabel('小さな芽は、何に育った？', { exact: true }).fill('未保存の下書き');
+  await page.getByRole('button', { name: '振り返りをコピー' }).click();
+  await expect(dialog).toBeVisible();
+  await expect(promptTextarea).toHaveValue(/未保存の下書き/);
+  await expect(promptTextarea).toHaveValue(/コピー日：2027-01-04/);
+  expect(await promptTextarea.inputValue()).not.toContain('保存日：');
+  await page.locator('#close').click();
+
+  const savedStore = await readStore(page);
+  const current = savedStore.voyages.find(voyage => voyage.id === savedStore.currentId);
+  expect(current.data.ports['29']).toEqual({
+    futurePortNote: 'keep-29',
+    whereAmI: '港で深呼吸',
+    seaName: '静かな湾',
+    savedOn: '2027-01-04'
+  });
+  expect(current.data.ports['50']).toEqual({ futureDraft: 'keep-50' });
+
+  // Crossing DAY 49 -> DAY 50 while open refuses save, preserves draft for copy, and keeps IDB intact
+  await page.clock.setFixedTime(new Date('2027-01-24T23:59:50'));
+  await page.reload();
+  await page.getByRole('button', { name: '⚓ FIRST PORT（DAY29）' }).click();
+  await page.getByLabel('小さな芽は、何に育った？', { exact: true }).fill('境界越え下書き');
+  await page.clock.setFixedTime(new Date('2027-01-25T00:00:05'));
+  await page.getByRole('button', { name: '保存する' }).click();
+  await expect(page.getByText('次の寄港日を迎えました。この港ではもう記入できません。入力した内容はコピーして残せます。')).toBeVisible();
+  await expect(page.getByRole('button', { name: '保存する' })).toBeHidden();
+  await page.getByRole('button', { name: '振り返りをコピー' }).click();
+  await expect(promptTextarea).toHaveValue(/境界越え下書き/);
+  await expect(promptTextarea).toHaveValue(/コピー日：2027-01-25/);
+  await page.locator('#close').click();
+
+  // Reloading on DAY 50 shows read-only view with saved entries and savedOn in copy
+  await page.reload();
+  await page.getByRole('button', { name: '⚓ FIRST PORT（DAY29）' }).click();
+  await expect(page.getByText('この港は閲覧できます。記入期間は終了しました。')).toBeVisible();
+  await expect(page.getByRole('button', { name: '保存する' })).toHaveCount(0);
+  await expect(page.getByText('港で深呼吸', { exact: true })).toBeVisible();
+  await expect(page.getByText('静かな湾', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '振り返りをコピー' }).click();
+  await expect(promptTextarea).toHaveValue(/保存日：2027-01-04/);
+  await expect(promptTextarea).toHaveValue(/コピー日：2027-01-25/);
+  await page.locator('#close').click();
+
+  expect(await readStore(page)).toEqual(savedStore);
+});
+
+test('FIRST PORT export and restore round-trips valid ports and rejects malformed port in JSON import (#15)', async ({ page, browser }) => {
+  const entry = { ...makeEntry('port-roundtrip', '架空の港往復航海'), recordId: 'stable-port-roundtrip', sourceRecordId: 'parent-port-roundtrip' };
+  Object.assign(entry.data, {
+    step: 'map',
+    departedOn: '2026-12-07',
+    names: { adventurer: '架空', fairy: '架空' },
+    ports: {
+      '29': { whereAmI: '記録済みの港', seaName: '穏やかな海', savedOn: '2027-01-04', futurePortNote: 'keep-29' },
+      '50': { futureDraft: 'keep-50' }
+    }
+  });
+
+  await page.clock.setFixedTime(new Date('2027-01-25T12:00:00'));
+  await page.goto(origin + '/import-preview.html');
+  await page.getByLabel('航海データのJSON').setInputFiles(fixtureFile([entry], 'port-roundtrip'));
+  await page.getByRole('button', { name: '取り込む' }).click();
+  await expect(page.getByRole('status')).toContainText('現在の航海：架空の港往復航海');
+
+  const beforeExport = await readStore(page);
+  const downloaded = page.waitForEvent('download');
+  await page.locator('#export').click();
+  const archive = { name: 'ports-archive.json', mimeType: 'application/json', buffer: await readFile(await (await downloaded).path()) };
+
+  const clean = await browser.newContext();
+  try {
+    const restore = await clean.newPage();
+    await restore.clock.setFixedTime(new Date('2027-01-25T12:00:00'));
+    await restore.goto(origin + '/import-preview.html');
+
+    // Malformed port in JSON import is rejected without writing to IDB
+    const malformed = { ...makeEntry('bad-port', '不正な港'), recordId: 'stable-bad-port', sourceRecordId: 'parent-bad-port' };
+    Object.assign(malformed.data, {
+      step: 'map',
+      departedOn: '2026-12-07',
+      ports: { '29': { savedOn: '2027-02-30' } }
+    });
+    await restore.getByLabel('航海データのJSON').setInputFiles(fixtureFile([malformed], 'bad-port'));
+    await expect(restore.getByRole('status')).toContainText('記録は更新していません');
+    expect(await readStore(restore)).toEqual({
+      currentId: null,
+      generation: 0,
+      verificationPending: false,
+      voyages: []
+    });
+
+    // Valid exported archive restores intact and displays FIRST PORT on DAY 50
+    await restore.getByLabel('航海データのJSON').setInputFiles(archive);
+    await restore.getByRole('button', { name: '取り込む' }).click();
+    await expect(restore.getByRole('status')).toContainText('現在の航海：架空の港往復航海');
+    const restored = await readStore(restore);
+    const stripLocalId = voyages => voyages.map(({ id, ...rest }) => rest);
+    expect(stripLocalId(restored.voyages)).toEqual(stripLocalId(beforeExport.voyages));
+
+    await restore.getByRole('link', { name: '新版の航海を開く' }).click();
+    await restore.getByRole('button', { name: '⚓ FIRST PORT（DAY29）' }).click();
+    await expect(restore.getByText('保存日：2027-01-04', { exact: true })).toBeVisible();
+    await expect(restore.getByText('記録済みの港', { exact: true })).toBeVisible();
+    await expect(restore.getByText('穏やかな海', { exact: true })).toBeVisible();
+  } finally {
+    await clean.close();
+  }
+});
+
+test('FIRST PORT empty save records savedOn only, rejects blank copy, and renders read-only notice on DAY 50 (#15)', async ({ page }) => {
+  const entry = { ...makeEntry('port-empty', '架空の空確定航海'), recordId: 'stable-port-empty', sourceRecordId: 'parent-port-empty' };
+  Object.assign(entry.data, {
+    step: 'map',
+    departedOn: '2026-12-07',
+    names: { adventurer: '架空', fairy: '架空' },
+    ports: { '50': { futureDraft: 'keep-50' } }
+  });
+
+  await page.clock.setFixedTime(new Date('2027-01-04T12:00:00'));
+  await page.goto(origin + '/import-preview.html');
+  await page.getByLabel('航海データのJSON').setInputFiles(fixtureFile([entry], 'port-empty'));
+  await page.getByRole('button', { name: '取り込む' }).click();
+  await expect(page.getByRole('status')).toContainText('現在の航海：架空の空確定航海');
+  await page.getByRole('link', { name: '新版の航海を開く' }).click();
+
+  const portButton = page.getByRole('button', { name: '⚓ FIRST PORT（DAY29）', exact: true });
+  await expect(portButton).toBeVisible();
+  await portButton.click();
+  await expect(page.getByRole('heading', { name: 'Première escale / FIRST PORT / 最初の寄港地' })).toBeVisible();
+
+  // Visiting without saving creates no record for DAY 29
+  await page.getByRole('button', { name: '海図へ戻る' }).click();
+  await expect(page.getByRole('button', { name: '⚓ FIRST PORT（DAY29）', exact: true })).toBeVisible();
+  const visited = await readStore(page);
+  expect(Object.hasOwn(visited.voyages.find(v => v.id === visited.currentId).data.ports ?? {}, '29')).toBe(false);
+
+  // Blank copy is refused and does not open the prompt dialog
+  await portButton.click();
+  const dialog = page.locator('dialog#prompt');
+  await page.getByRole('button', { name: '振り返りをコピー' }).click();
+  await expect(page.locator('#notice')).toContainText('記入された内容はありません。');
+  await expect(dialog).toBeHidden();
+
+  // Explicit empty save writes savedOn only and keeps other ports intact
+  await page.getByRole('button', { name: '保存する' }).click();
+  await expect(page.locator('#notice')).toContainText('保存しました');
+  await expect(page.getByText('保存日：2027-01-04', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '振り返りをコピー' }).click();
+  await expect(page.locator('#notice')).toContainText('記入された内容はありません。');
+  await expect(dialog).toBeHidden();
+
+  const savedStore = await readStore(page);
+  const current = savedStore.voyages.find(voyage => voyage.id === savedStore.currentId);
+  expect(current.data.ports).toEqual({
+    '29': { savedOn: '2027-01-04' },
+    '50': { futureDraft: 'keep-50' }
+  });
+
+  await page.getByRole('button', { name: '海図へ戻る' }).click();
+  await expect(page.getByRole('button', { name: '⚓ FIRST PORT（DAY29） 記録済み', exact: true })).toBeVisible();
+
+  // On DAY 50, empty saved record shows read-only empty notice and preserves store
+  await page.clock.setFixedTime(new Date('2027-01-25T12:00:00'));
+  await page.reload();
+  await page.getByRole('button', { name: '⚓ FIRST PORT（DAY29） 記録済み', exact: true }).click();
+  await expect(page.getByText('この港は閲覧できます。記入期間は終了しました。')).toBeVisible();
+  await expect(page.getByText('保存日：2027-01-04', { exact: true })).toBeVisible();
+  await expect(page.getByText('記録済み・記入内容はありません。', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '保存する' })).toHaveCount(0);
+  expect(await readStore(page)).toEqual(savedStore);
+});
+
+test('FIRST PORT refuses stale save after another tab switches voyage and preserves draft (#15)', async ({ page, context }) => {
+  const a = makeEntry('port-a', '架空の港A');
+  const b = makeEntry('port-b', '架空の港B');
+  for (const entry of [a, b]) Object.assign(entry.data, {
+    step: 'map',
+    departedOn: '2026-12-07',
+    names: { adventurer: '架空', fairy: '架空' }
+  });
+
+  await page.clock.setFixedTime(new Date('2027-01-04T12:00:00'));
+  await page.goto(origin + '/import-preview.html');
+  await page.evaluate(raw => localStorage.setItem('quete-de-100-jours', raw), raw);
+  await page.getByLabel('航海データのJSON').setInputFiles(fixtureFile([a, b], 'port-a'));
+  await page.getByRole('button', { name: '取り込む' }).click();
+  await expect(page.getByRole('status')).toContainText('現在の航海：架空の港A');
+  await page.getByRole('link', { name: '新版の航海を開く' }).click();
+
+  await page.getByRole('button', { name: '⚓ FIRST PORT（DAY29）', exact: true }).click();
+  const field = page.getByLabel('今、私はどこにいる？', { exact: true });
+  await field.fill('消えてはいけない港の下書き');
+
+  const other = await context.newPage();
+  await other.goto(origin + '/import-preview.html');
+  await other.getByLabel('航海データのJSON').setInputFiles(fixtureFile([b], 'port-b'));
+  await other.getByLabel('取り込み後の現在航海').selectOption({ label: '架空の港B' });
+  await other.getByRole('button', { name: '現在の航海を切り替える' }).click();
+  await expect(other.getByRole('status')).toContainText('現在の航海：架空の港B');
+  const switched = await readStore(other);
+
+  await page.getByRole('button', { name: '保存する' }).click();
+  await expect(page.locator('#notice')).toContainText('保存先が変更されたか確認中');
+  await expect(field).toHaveValue('消えてはいけない港の下書き');
+  await expect(field).toBeEditable();
+  expect(await readStore(other)).toEqual(switched);
+  expect(await page.evaluate(() => localStorage.getItem('quete-de-100-jours'))).toBe(raw);
+
+  await page.getByRole('button', { name: '振り返りをコピー' }).click();
+  const dialog = page.locator('dialog#prompt');
+  const promptTextarea = dialog.locator('textarea');
+  await expect(dialog).toBeVisible();
+  await expect(promptTextarea).toHaveValue(/消えてはいけない港の下書き/);
+  await expect(promptTextarea).toHaveValue(/下書き（未保存）/);
+  expect(await promptTextarea.inputValue()).not.toContain('保存日：');
+  await page.locator('#close').click();
+
+  // Leaving with unsaved draft asks for confirmation before discarding
+  await page.getByRole('button', { name: '海図へ戻る' }).click();
+  await expect(page.locator('dialog#discard-draft')).toBeVisible();
+  await expect(field).toHaveValue('消えてはいけない港の下書き');
+});

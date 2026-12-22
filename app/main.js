@@ -4,6 +4,8 @@ import { buildPrompt } from './prompt-builder.js';
 import { routeFormats } from './prompts.js';
 import { canOpenCouncil, councilForJournalDay, councilPeriod, previousCouncilWeek } from './council.js';
 import { confirmedQuestsForJournal, hasEditableCouncil, UneditableCouncilError, withCouncil } from './voyage-council-transaction.js';
+import { firstPortDay, canEditFirstPort, hasReadableFirstPort, UneditablePortError, withFirstPort } from './voyage-port-transaction.js';
+import { firstPortCopyText, firstPortSections } from './port-content.js';
 import { celebrate } from './celebration.js';
 import { openVoyageStore, VoyageStoreConflict } from './voyage-store.js';
 
@@ -155,6 +157,10 @@ async function saveToNewStore(update, next, showConfirmation) {
     if (showConfirmation) notice.textContent = '保存しました。別のブラウザには保存されません。';
     return true;
   } catch (error) {
+    if (error instanceof UneditablePortError) {
+      notice.textContent = '既存の寄港地の記録を保護するため、保存できません。入力はこの画面に残っています。';
+      return false;
+    }
     if (error instanceof UneditableCouncilError) {
       notice.textContent = '既存の航路会議の記録を保護するため、保存できません。入力はこの画面に残っています。';
       return false;
@@ -624,7 +630,120 @@ function openTodayJournal(openSavedJournal) {
   return day === 9 && showsDayNinePreview ? dayNinePreview() : openSavedJournal(day);
 }
 
-function map() {
+function firstPort() {
+  if (!useNewStorage || voyageDay(voyage.departedOn) < firstPortDay) return map();
+  page('Première escale / FIRST PORT / 最初の寄港地', 'DAY29 / 100・第1〜4週（DAY2〜29）', 'portpage');
+  app.append(element('p', '船を降りて、ここまでの航路を眺めよう。'),
+    element('p', 'まだ、行き先を決め直さなくていい。見えてきたものを、よく見よう。'),
+    element('p', 'すべて埋めなくても、大丈夫。'), destinationCard());
+  const back = () => map(4);
+  if (!hasReadableFirstPort(voyage)) {
+    app.append(element('p', '寄港地の記録を読み取れないため、更新できません。既存の記録は変更していません。現在、この状態の記録を退避する機能は利用できません。ブラウザのデータを削除せず、以前のバックアップがあれば保管してください。', 'panel'));
+    actions(button('海図へ戻る', back, 'secondary'));
+    return;
+  }
+
+  let saved = voyage.ports?.[firstPortDay];
+  const savedDate = element('p', saved?.savedOn ? '保存日：' + saved.savedOn : '', 'muted');
+  savedDate.hidden = !saved?.savedOn;
+  app.append(savedDate);
+  const fields = [];
+  const editable = canEditFirstPort(voyage.departedOn);
+  if (!editable) app.append(element('p', 'この港は閲覧できます。記入期間は終了しました。', 'muted'));
+  const hasSavedText = firstPortSections.some(section => section.fields.some(({ key }) =>
+    typeof saved?.[key] === 'string' && saved[key].trim()));
+  if (!editable && saved && !hasSavedText) {
+    app.append(element('p', '記録済み・記入内容はありません。', 'panel'));
+  }
+  if (editable || hasSavedText) {
+    for (const section of firstPortSections) {
+      app.append(element('h2', section.title));
+      for (const { key, title, label, hint } of section.fields) {
+        if (editable) {
+          if (title) app.append(element('h3', title));
+          if (hint) app.append(element('p', hint, 'muted multiline'));
+          const entry = field(label, saved?.[key] ?? '');
+          fields.push({ key, input: entry.input, initial: entry.input.value });
+          app.append(entry.wrapper);
+        } else if (typeof saved[key] === 'string' && saved[key].trim()) {
+          app.append(element('h3', label), element('p', saved[key], 'multiline'));
+        }
+      }
+    }
+  }
+
+  const dirty = () => fields.some(field => field.input.value !== field.initial);
+  const copyValues = () => fields.length ? Object.fromEntries(fields.map(({ key, input, initial }) =>
+    [key, input.value === initial ? saved?.[key] : input.value])) : saved;
+  const leave = next => () => {
+    if (!dirty()) return next();
+    const discard = byId('discard-draft');
+    byId('discard-confirm').onclick = () => { discard.close(); runVoyageAction(next); };
+    discard.showModal();
+  };
+  home.onclick = () => runVoyageAction(leave(ship));
+
+  const boundary = element('p', '', 'panel');
+  boundary.hidden = true;
+  app.append(boundary);
+  let saveButton;
+  if (editable) {
+    saveButton = button('保存する', async () => {
+      if (!canEditFirstPort(voyage.departedOn)) {
+        refreshMapDate?.();
+        return;
+      }
+      const changes = Object.fromEntries(fields.filter(field => field.input.value !== field.initial)
+        .map(({ key, input }) => [key, input.value]));
+      for (const field of fields) field.input.readOnly = true;
+      try {
+        await save(current => withFirstPort(current, { changes }), () => {
+          saved = voyage.ports[firstPortDay];
+          savedDate.textContent = '保存日：' + saved.savedOn;
+          savedDate.hidden = false;
+          for (const field of fields) field.initial = field.input.value;
+        }, { showConfirmation: true });
+      } finally {
+        refreshMapDate?.();
+      }
+    }, 'accent');
+  }
+
+  const copy = button('振り返りをコピー', () => {
+    const text = firstPortCopyText({ departedOn: voyage.departedOn, values: copyValues(),
+      savedOn: dirty() ? undefined : saved?.savedOn, draft: dirty() || !saved });
+    if (!text) {
+      notice.textContent = '記入された内容はありません。';
+      return;
+    }
+    showCopyText('寄港地の振り返り', text);
+  }, 'secondary');
+  if (editable || saved) actions(...(saveButton ? [saveButton] : []), copy);
+  actions(button('海図へ戻る', leave(back), 'secondary'));
+
+  refreshMapDate = () => {
+    const now = new Date();
+    const day = voyageDay(voyage.departedOn, localDate(now));
+    const allowed = editable && canEditFirstPort(voyage.departedOn, localDate(now));
+    if (saveButton) saveButton.hidden = !allowed;
+    for (const field of fields) field.input.readOnly = !allowed || saving;
+    const canRevisit = !editable && canEditFirstPort(voyage.departedOn, localDate(now));
+    boundary.hidden = allowed || (!editable && !canRevisit);
+    if (canRevisit) {
+      boundary.textContent = '記入期間内です。編集する場合は海図からこの港を開き直してください。';
+    } else if (!allowed && editable) {
+      boundary.textContent = day >= 50
+        ? '次の寄港日を迎えました。この港ではもう記入できません。入力した内容はコピーして残せます。'
+        : 'この港はDAY29から記入できます。入力した内容はコピーして残せます。';
+    }
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    clearTimeout(mapDateTimer);
+    mapDateTimer = setTimeout(refreshMapDate, midnight.getTime() - now.getTime());
+  };
+  refreshMapDate();
+}
+
+function map(returnWeek) {
   page('海図');
   const dayCount = element('p', '', 'day-count center');
   const lockedMessage = element('p', '朝と夜の日誌は、翌日の DAY 2 から開けます。', 'center');
@@ -637,6 +756,7 @@ function map() {
   const cells = [];
   const weeks = [];
   const councilPreviews = [];
+  let firstPortControl;
   for (let week = 1; week <= 14; week++) {
     const first = 2 + (week - 1) * 7;
     const grid = element('div', undefined, 'days');
@@ -666,9 +786,19 @@ function map() {
       councilPreviews.push({ number, control: nextCouncil });
       group.append(nextCouncil);
     } else if (week < 14) group.append(element('p', '次の航路会議へ（準備中）', 'muted'));
-    if ([4, 7, 11].includes(week)) group.append(element('p', '⚓ 寄港地（準備中）', 'muted'));
     weeks.push(group);
-    app.append(group);
+    if (useNewStorage && [4, 7, 11].includes(week)) {
+      const port = week === 4
+        ? button('⚓ FIRST PORT（DAY29）', firstPort, 'secondary')
+        : button('⚓ 寄港地（DAY' + (week === 7 ? '50' : '78') + '・準備中）', null, 'secondary');
+      if (week === 4) firstPortControl = port;
+      const row = element('div', undefined, 'port-week');
+      row.append(group, port);
+      app.append(row);
+    } else {
+      if ([4, 7, 11].includes(week)) group.append(element('p', '⚓ 寄港地（準備中）', 'muted'));
+      app.append(group);
+    }
   }
 
   let displayedDate;
@@ -685,6 +815,11 @@ function map() {
       lockedMessage.textContent = currentDay === 1
         ? '朝と夜の日誌は、翌日の DAY 2 から開けます。'
         : '当日の日誌は準備中です。過去の日誌は海図の日付から開けます。';
+      if (firstPortControl) {
+        firstPortControl.disabled = currentDay < firstPortDay;
+        const recorded = hasReadableFirstPort(voyage) && Object.hasOwn(voyage.ports ?? {}, firstPortDay);
+        firstPortControl.textContent = '⚓ FIRST PORT（DAY29）' + (recorded ? ' 記録済み' : '');
+      }
       for (const { number, control } of councilPreviews) control.disabled = !canOpenCouncil(number, currentDay);
       for (const { day, cell } of cells) {
         cell.disabled = day === 9 && showsDayNinePreview
@@ -703,6 +838,10 @@ function map() {
     mapDateTimer = setTimeout(refreshMapDate, midnight.getTime() - now.getTime());
   };
   refreshMapDate();
+  if (returnWeek === 4) {
+    weeks[3].open = true;
+    weeks[3].scrollIntoView({ block: 'start' });
+  }
 }
 
 function ship() {
