@@ -555,7 +555,16 @@ function councilPreview(number = 2) {
       element('p', [label, ...values.filter(Boolean)].join('\n'), 'multiline'))));
   const previousDetails = disclosure('前週の方針と航海日誌',
     ...previous.quests.map(quest => element('p', quest, 'multiline')), ...records);
-  app.querySelector('h1').after(previousDetails);
+  if (useNewStorage) {
+    const destination = voyage.destination ?? {};
+    const card = element('section', undefined, 'panel');
+    if (destination.name?.trim()) card.append(element('h2', destination.name, 'multiline'));
+    if (destination.tagline?.trim()) card.append(element('p', destination.tagline, 'multiline'));
+    if (card.childElementCount) card.prepend(element('small', 'MY DESTINATION'));
+    app.querySelector('h1').nextElementSibling.after(...(card.childElementCount ? [card] : []), previousDetails);
+  } else {
+    app.querySelector('h1').after(previousDetails);
+  }
   if (useNewStorage) {
     const treasures = previous.entries
       .filter(({ evening }) => evening?.treasure?.trim())
@@ -949,6 +958,7 @@ function journal(kind, day) {
   const date = dateForDay(voyage.departedOn, day);
   const record = voyage.journals[date] ?? {};
   page(morning ? 'Bonjour.' : 'Bonsoir.', morning ? '今日も、新しい海へ。' : '今日の航路を、そっと綴る。', morning ? 'morningpage' : 'nightpage');
+  app.querySelector('h1').before(element('p', 'おかえりなさい。', 'center muted'));
 
   const dateLabel = element('label', '日誌の日付');
   const select = element('select');
