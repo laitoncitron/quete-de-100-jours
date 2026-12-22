@@ -819,6 +819,7 @@ function journal(kind, day) {
   const date = dateForDay(voyage.departedOn, day);
   const record = voyage.journals[date] ?? {};
   page(morning ? 'Bonjour.' : 'Bonsoir.', morning ? '今日も、新しい海へ。' : '今日の航路を、そっと綴る。', morning ? 'morningpage' : 'nightpage');
+  app.querySelector('h1').before(element('p', 'おかえりなさい。', 'center muted'));
 
   const dateLabel = element('label', '日誌の日付');
   const select = element('select');
