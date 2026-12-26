@@ -16,13 +16,13 @@
 | --- | --- | --- | --- |
 | DEV パスカル（先行） | [#47](https://github.com/laitoncitron/quete-de-100-jours/issues/47#issuecomment-8087237493) | 既存saveToNewStore・関連テスト | [PR #108](https://github.com/laitoncitron/quete-de-100-jours/pull/108) 34678b9 保存要求生成抽出。Node64/64・単体/ブラウザCI・Pages build成功。実機未実施、ピポ独立評価・PMO判定待ち。 |
 | DEV パスカル（準備） | [#107](https://github.com/laitoncitron/quete-de-100-jours/issues/107) | requirements.md、Issue本文 | BA-C03-LEGACY-DEV：旧見積失効、縮小再見積・依存/維持と整理の境界・切戻し案を提示。既存調査を再利用。#47優先、PMO容量確定まで実装なし。 |
-| QA ピポ（主担当） | [#47](https://github.com/laitoncitron/quete-de-100-jours/issues/47#issuecomment-7971924761) | 既存Node/ブラウザ/CI証跡とPR最新差分 | DEV提出後、対象SHA・要求形/ID/世代・競合/再送/入力保持・JSON往復及び切戻しを独立評価。不足だけ追加、変更なしなら全面実機は不要。未実施を合格扱いしない。 |
+| QA ピポ（主担当） | [#47](https://github.com/laitoncitron/quete-de-100-jours/issues/47#issuecomment-7971924761) | 既存Node/ブラウザ/CI証跡とPR最新差分 | [PR #108](https://github.com/laitoncitron/quete-de-100-jours/pull/108) `34678b9` 提出済・CI成功。[PMO判定/QA依頼](https://github.com/laitoncitron/quete-de-100-jours/pull/108#issuecomment-8100934148) に従い最新headの保存要求・再送/競合/入力保持・JSON保護・切戻しを独立差分評価。既存証跡再利用、不足と公開前/事後条件を明示。 |
 | QA ピポ（準備） | [#107](https://github.com/laitoncitron/quete-de-100-jours/issues/107) | LEGACY-01〜04現行版、既存独立評価 | BA-C03-LEGACY-QA：旧版条件を外した現行新版の回帰差分・未検証点をIssueに提示。入口/JSONなし初回出航/既存航海継続/現行JSON・競合保護は必須。現時点は設計評価。実装合格とは別。 |
 | BA エル | [#47](https://github.com/laitoncitron/quete-de-100-jours/issues/47) [#107](https://github.com/laitoncitron/quete-de-100-jours/issues/107) | requirements.md・該当Issue | #47仕様変更なし。#107 [BA-C03-107-REBASE](https://github.com/laitoncitron/quete-de-100-jours/issues/107#issuecomment-8087874253)で本文・要件整合済。追加仕様相談/DEV・ピポ回答のみ対応、先行候補の重複調査なし。 |
 | QA ノア（設計・補助） | 個別依頼待ち | 対象Issue/PR・必要差分 | ピポの主評価を代替・重複しない。具体的な設計/別視点論点が生じた時のみ手動。 |
 | QA オニキス（自動化） | 個別依頼待ち | 対象PR・tests/browser・qa-ci | ピポ/DEV特定の不足自動化のみ手動依頼、対象ブランチを区別。 |
 | QA ミカ（探索） | 個別依頼待ち | 対象PR・必要差分 | 必要な探索観点が明確な時のみ手動。架空データ、実機はPO。 |
-| PMO ぺるる | [#47](https://github.com/laitoncitron/quete-de-100-jours/issues/47) [#107](https://github.com/laitoncitron/quete-de-100-jours/issues/107) | Issue/PR・CI・計画 | #47先行、#107縮小見積/個別QA評価後に容量・順序判断。依存しない作業を止めない。最新headの必要QA/CI・技術可否を突合しPR判定。 |
+| PMO ぺるる | [#47](https://github.com/laitoncitron/quete-de-100-jours/issues/47) [#107](https://github.com/laitoncitron/quete-de-100-jours/issues/107) | Issue/PR・CI・計画 | [#108 部門対応待ち（34678b9）](https://github.com/laitoncitron/quete-de-100-jours/pull/108#issuecomment-8100934148)：必要な独立QA待ち、CI成功・非draft/mergeable、未公開。#107はDEV再見積/個別QA評価の準備を並行、容量確定までは実装なし。 |
 | PMO・関係部門 | [#49](https://github.com/laitoncitron/quete-de-100-jours/issues/49#issuecomment-8083984015) | 朝画面に対象差分があるPR | 対象差分時のみチェックリスト限定試行、対象ID/固有発見有無/追加確認時間を既存PRに一行で記録。対象なしなら待機。 |
 | 広報 れと | 個別依頼なし | 工房新聞・既存広報ルール | 既存活動を維持。必要時のみ参照。 |
 
