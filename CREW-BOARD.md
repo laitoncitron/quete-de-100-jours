@@ -11,6 +11,8 @@
 - 未確定仕様の実装・無断のソースマージ/リリースは禁止。独立QAとPO最終マージを維持。重いローカルコマンドはPOに委ね、必須分だけ依頼。
 - 振り返り・航路会議は日常キューと別運用。掲載外のバックログを勝手に今週の着手対象としない。 週次振り返り準備は本部伝言板を参照し、回答は本部の会議へ記録する（内部意見の公開側転記不要）。
 
+**12/26 締め準備・最新方針優先**：[#92 クローズOK](https://github.com/laitoncitron/quete-de-100-jours/issues/92#issuecomment-8083983809)（個別候補はopen）、[#49 限定試行](https://github.com/laitoncitron/quete-de-100-jours/issues/49#issuecomment-8083984015)は対象差分待機。#47は次期の必達候補1PR・計画未決。 [#107 最新PO方針整合](https://github.com/laitoncitron/quete-de-100-jours/issues/107#issuecomment-8083984220)：旧版救済/移行/旧互換試験ゲートを解除、旧見積は失効。DEV縮小見積・ピポ現行新版回帰差分評価待ち。#94旧版ゲートも[解除済](https://github.com/laitoncitron/quete-de-100-jours/issues/94#issuecomment-8083486465)、現行新版記録/JSON/競合保護維持（以下の旧記載に優先）。新規実装なし。#11/#13/#15自然受入は予定の節目、#31/#78閉鎖済、Open PRなし。
+
 | 担当 | 対象 | 最小参照パス | 次の行動（起動時の依頼） |
 | --- | --- | --- | --- |
 | BA エル（最優先） | [#15](https://github.com/laitoncitron/quete-de-100-jours/issues/15) | R-06 | 残仕様確定・#93 公開成功。自然DAY29 PO受入待ち、仕様追加判断が必要な場合のみ対応。 |
