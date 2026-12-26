@@ -2,6 +2,7 @@
 
 - [Cycle_1（12/07〜12/12）](crew-board-cycle-01.md)
 - [Cycle_2（12/13〜12/19）](crew-board-cycle-02.md)
+- [Cycle_3（12/20〜12/26）](crew-board-cycle-03.md)
 - 現行の担当キュー・未完了引き継ぎは [CREW-BOARD.md](../../CREW-BOARD.md)。各Issue/PRを詳細・完了条件・証跡の正本とする。
 
 ## サイクル境界での更新手順（PMO）
