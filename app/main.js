@@ -7,6 +7,7 @@ import { confirmedQuestsForJournal, hasEditableCouncil, UneditableCouncilError, 
 import { firstPortDay, canEditFirstPort, hasReadableFirstPort, UneditablePortError, withFirstPort } from './voyage-port-transaction.js';
 import { firstPortCopyText, firstPortSections } from './port-content.js';
 import { celebrate } from './celebration.js';
+import { prepareVoyageSave } from './voyage-save-plan.js';
 import { openVoyageStore, VoyageStoreConflict } from './voyage-store.js';
 
 const byId = id => document.getElementById(id);
@@ -142,15 +143,10 @@ async function saveToNewStore(update, next, showConfirmation) {
   notice.textContent = '';
   try {
     const data = update(voyage);
-    if (!isReadableVoyage(data)) throw new TypeError('Invalid voyage data');
-    const fingerprint = JSON.stringify(data);
-    const operationId = pendingSave?.fingerprint === fingerprint
-      ? pendingSave.operationId : crypto.randomUUID();
-    pendingSave = { fingerprint, operationId };
-    const { currentId, generation } = activeSnapshot;
-    await voyageStore.commit({ operationId, expectedGeneration: generation, additions: [],
-      replacement: { id: currentId, data } });
-    activeSnapshot = { ...activeSnapshot, generation: generation + 1 };
+    const { plan, retry } = prepareVoyageSave(data, activeSnapshot, pendingSave);
+    pendingSave = retry;
+    await voyageStore.commit(plan);
+    activeSnapshot = { ...activeSnapshot, generation: plan.expectedGeneration + 1 };
     voyage = data;
     pendingSave = undefined;
     next?.();
