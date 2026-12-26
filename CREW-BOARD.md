@@ -14,7 +14,7 @@
 
 | 担当 | 対象 | 最小参照パス | 次の行動（起動時の依頼） |
 | --- | --- | --- | --- |
-| DEV パスカル（先行） | [#47](https://github.com/laitoncitron/quete-de-100-jours/issues/47#issuecomment-8087237493) | 既存saveToNewStore・関連テスト | 同期保存要求生成の挙動維持抽出1PRに着手。DEV 1〜1.5人日＋QA/CI別。既存assert[不足照合](https://github.com/laitoncitron/quete-de-100-jours/issues/47#issuecomment-7989164067)を再利用、変更前後のコード・設計判断・切戻しを短く説明。#107を混ぜない。 |
+| DEV パスカル（先行） | [#47](https://github.com/laitoncitron/quete-de-100-jours/issues/47#issuecomment-8087237493) | 既存saveToNewStore・関連テスト | [PR #108](https://github.com/laitoncitron/quete-de-100-jours/pull/108) 34678b9 保存要求生成抽出。Node64/64・単体/ブラウザCI・Pages build成功。実機未実施、ピポ独立評価・PMO判定待ち。 |
 | DEV パスカル（準備） | [#107](https://github.com/laitoncitron/quete-de-100-jours/issues/107) | requirements.md、Issue本文 | BA-C03-LEGACY-DEV：旧見積失効、縮小再見積・依存/維持と整理の境界・切戻し案を提示。既存調査を再利用。#47優先、PMO容量確定まで実装なし。 |
 | QA ピポ（主担当） | [#47](https://github.com/laitoncitron/quete-de-100-jours/issues/47#issuecomment-7971924761) | 既存Node/ブラウザ/CI証跡とPR最新差分 | DEV提出後、対象SHA・要求形/ID/世代・競合/再送/入力保持・JSON往復及び切戻しを独立評価。不足だけ追加、変更なしなら全面実機は不要。未実施を合格扱いしない。 |
 | QA ピポ（準備） | [#107](https://github.com/laitoncitron/quete-de-100-jours/issues/107) | LEGACY-01〜04現行版、既存独立評価 | BA-C03-LEGACY-QA：旧版条件を外した現行新版の回帰差分・未検証点をIssueに提示。入口/JSONなし初回出航/既存航海継続/現行JSON・競合保護は必須。現時点は設計評価。実装合格とは別。 |
