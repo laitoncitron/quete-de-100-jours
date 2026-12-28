@@ -959,7 +959,6 @@ export async function openVoyageStore(indexedDB) {
   await page.clock.setFixedTime(new Date('2026-12-08T12:00:00'));
   await page.goto(origin + '/import-preview.html');
   await page.getByLabel('航海データのJSON').setInputFiles(fixtureFile([a, b], 'retry-ab'));
-  await page.getByLabel('取り込み後の現在航海').selectOption({ label: '架空の航海A' });
   await page.getByRole('button', { name: '取り込む' }).click();
   await expect(page.getByRole('status')).toContainText('現在の航海：架空の航海A');
   const before = await readStore(page);
