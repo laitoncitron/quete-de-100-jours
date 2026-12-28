@@ -928,20 +928,21 @@ test('losing response after applied commit retains input and retries with the sa
     const wrapped = source.replace('export function openVoyageStore(', 'function _openVoyageStore(') + `
 export async function openVoyageStore(indexedDB) {
   const store = await _openVoyageStore(indexedDB);
-  let failedOnce = false;
-  window.__commitCalls = [];
+  window.__commitCalls ??= [];
   return {
     ...store,
     async commit(plan) {
       const result = await store.commit(plan);
-      window.__commitCalls.push({
-        operationId: plan.operationId,
-        expectedGeneration: plan.expectedGeneration,
-        result
-      });
-      if (!failedOnce) {
-        failedOnce = true;
-        throw new Error('Simulated response loss');
+      if (window.__armCommitFailure) {
+        window.__commitCalls.push({
+          operationId: plan.operationId,
+          expectedGeneration: plan.expectedGeneration,
+          result
+        });
+        if (!window.__commitFailedOnce) {
+          window.__commitFailedOnce = true;
+          throw new Error('Simulated response loss');
+        }
       }
       return result;
     }
@@ -958,7 +959,7 @@ export async function openVoyageStore(indexedDB) {
 
   await page.clock.setFixedTime(new Date('2026-12-08T12:00:00'));
   await page.goto(origin + '/import-preview.html');
-  await page.getByLabel('航海データのJSON').setInputFiles(fixtureFile([a, b], 'retry-ab'));
+  await page.getByLabel('航海データのJSON').setInputFiles(fixtureFile([a, b], 'retry-a'));
   await page.getByRole('button', { name: '取り込む' }).click();
   await expect(page.getByRole('status')).toContainText('現在の航海：架空の航海A');
   const before = await readStore(page);
@@ -971,6 +972,7 @@ export async function openVoyageStore(indexedDB) {
   await title.fill('応答喪失テスト');
 
   // First save: commit succeeds in IDB, then response is lost
+  await page.evaluate(() => { window.__armCommitFailure = true; });
   await page.getByRole('button', { name: '日誌を保存する' }).click();
   await expect(page.locator('#notice')).toHaveText('保存結果を確認できませんでした。入力を保持しています。同じ内容で再試行できます。');
   await expect(title).toHaveValue('応答喪失テスト');
