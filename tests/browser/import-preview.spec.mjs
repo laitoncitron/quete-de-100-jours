@@ -920,3 +920,79 @@ test('FIRST PORT refuses stale save after another tab switches voyage and preser
   await expect(page.locator('dialog#discard-draft')).toBeVisible();
   await expect(field).toHaveValue('消えてはいけない港の下書き');
 });
+
+test('losing response after applied commit retains input and retries with the same operationId (#47)', async ({ page }) => {
+  await page.route('**/app/voyage-store.js', async route => {
+    const response = await route.fetch();
+    const source = await response.text();
+    const wrapped = source.replace('export function openVoyageStore(', 'function _openVoyageStore(') + `
+export async function openVoyageStore(indexedDB) {
+  const store = await _openVoyageStore(indexedDB);
+  let failedOnce = false;
+  window.__commitCalls = [];
+  return {
+    ...store,
+    async commit(plan) {
+      const result = await store.commit(plan);
+      window.__commitCalls.push({
+        operationId: plan.operationId,
+        expectedGeneration: plan.expectedGeneration,
+        result
+      });
+      if (!failedOnce) {
+        failedOnce = true;
+        throw new Error('Simulated response loss');
+      }
+      return result;
+    }
+  };
+}
+`;
+    await route.fulfill({ response, body: wrapped });
+  });
+
+  const a = { ...makeEntry('retry-a', '架空の航海A'), recordId: 'stable-retry-a', sourceRecordId: 'parent-retry-a' };
+  const b = { ...makeEntry('retry-b', '架空の航海B'), recordId: 'stable-retry-b', sourceRecordId: 'parent-retry-b' };
+  Object.assign(a.data, { step: 'map', departedOn: '2026-12-07', names: { adventurer: '架空A', fairy: '架空A' } });
+  Object.assign(b.data, { step: 'map', departedOn: '2026-12-07', names: { adventurer: '架空B', fairy: '架空B' } });
+
+  await page.clock.setFixedTime(new Date('2026-12-08T12:00:00'));
+  await page.goto(origin + '/import-preview.html');
+  await page.getByLabel('航海データのJSON').setInputFiles(fixtureFile([a, b], 'retry-ab'));
+  await page.getByLabel('取り込み後の現在航海').selectOption({ label: '架空の航海A' });
+  await page.getByRole('button', { name: '取り込む' }).click();
+  await expect(page.getByRole('status')).toContainText('現在の航海：架空の航海A');
+  const before = await readStore(page);
+  const otherBefore = before.voyages.find(voyage => voyage.recordId === 'stable-retry-b');
+
+  await page.getByRole('link', { name: '新版の航海を開く' }).click();
+  await expect(page.getByText('DAY 2 / 100', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '夜の航海日誌', exact: true }).click();
+  const title = page.getByLabel('今日のタイトル', { exact: true });
+  await title.fill('応答喪失テスト');
+
+  // First save: commit succeeds in IDB, then response is lost
+  await page.getByRole('button', { name: '日誌を保存する' }).click();
+  await expect(page.locator('#notice')).toHaveText('保存結果を確認できませんでした。入力を保持しています。同じ内容で再試行できます。');
+  await expect(title).toHaveValue('応答喪失テスト');
+  await expect(title).toBeEditable();
+
+  const afterFirst = await readStore(page);
+  expect(afterFirst.generation).toBe(before.generation + 1);
+  expect(afterFirst.voyages.find(voyage => voyage.id === afterFirst.currentId).data.journals['2026-12-08'].evening.title)
+    .toBe('応答喪失テスト');
+  expect(afterFirst.voyages.find(voyage => voyage.recordId === 'stable-retry-b')).toEqual(otherBefore);
+
+  // Retry without re-entering: reuses operationId and receives already-applied
+  await page.getByRole('button', { name: '日誌を保存する' }).click();
+  await expect(page.locator('#notice')).toHaveText('保存しました。別のブラウザには保存されません。');
+
+  const calls = await page.evaluate(() => window.__commitCalls);
+  expect(calls).toHaveLength(2);
+  expect(calls[1].operationId).toBe(calls[0].operationId);
+  expect(calls[1].expectedGeneration).toBe(calls[0].expectedGeneration);
+  expect(calls.map(call => call.result)).toEqual(['applied', 'already-applied']);
+
+  const afterRetry = await readStore(page);
+  expect(afterRetry).toEqual(afterFirst);
+});
