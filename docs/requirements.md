@@ -64,7 +64,7 @@ PMOはサイクル全体の健全性を、QAはプロダクトの品質を担当
 | R-02 | [出航](features/departure.md) | レビュー用草案 |
 | R-08 | [妖精への招待状](features/fairy-invitation.md) | レビュー用草案 |
 | R-03 | [朝の航海日誌](features/morning-journal.md) | レビュー用草案 |
-| R-04 | [夜の航海日誌](features/evening-journal.md) | レビュー用草案 |
+| R-04 | [夜の航海日誌](features/evening-journal.md) | レビュー用草案・個別確定：言葉の贈り物の文言改善（#113） |
 | R-05 | [航路会議](features/save-point.md) | レビュー用草案 |
 | R-06 | [寄港地](features/port-of-call.md) | レビュー用草案 |
 | R-07 | [着港](features/arrival.md) | レビュー用草案 |
@@ -142,7 +142,7 @@ PMOはサイクル全体の健全性を、QAはプロダクトの品質を担当
 - 2026-12-07：独立したPMO・QA部門を追加。部門別メモリの試行方針と開発・レビューの流れを追記。
 
 ## 船内メニュー
-- [My Ship｜私の船](features/my-ship.md)：サイクル1の二色市松模様メニューと将来の船室案。
+- [My Ship｜私の船](features/my-ship.md)：サイクル1の二色市松模様メニューと将来の船室案。#20「言葉の贈り物」の最小提供仕様・受入条件を2027-01-02確定（Cycle_5見積候補、採否未決）。
 
 ## Q-02 補足：海図の日付更新（DEV-BA-001、#30）
 既存のローカル暦日による航海日数算出を維持する不具合修正の仕様整理。PR #42 のDEV報告に基づくレビュー案。
