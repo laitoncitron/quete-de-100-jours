@@ -26,12 +26,18 @@ header { flex-wrap: wrap; gap: 8px 12px; }
 .check { overflow-wrap: anywhere; }
 .check input[type=checkbox] { flex-shrink: 0; }
 
-.port-week { position: relative; display: flow-root; }
-.port-week > details:not([open]) > summary { padding-right: 13rem; min-height: 38px; }
-.port-week > button { position: absolute; right: 12px; top: 13px; font-size: .85rem; max-width: calc(100% - 24px); }
+/* Let the closed header grow with wrapped labels instead of reserving fixed pixels. */
+.port-week { display: flow-root; overflow-wrap: anywhere; }
+.port-week:has(> details:not([open])) {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  margin: 8px 0; padding: 12px; border: 1px solid var(--violet); border-radius: 8px;
+}
+.port-week > details:not([open]) { flex: 1 1 auto; padding: 0; border: 0; margin: 0; }
+.port-week > button { margin-left: auto; max-width: 100%; font-size: .85rem; overflow-wrap: anywhere; }
+.port-week .days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.port-week .days button { overflow-wrap: anywhere; }
 @media(max-width: 540px) {
-  .port-week > details:not([open]) > summary { padding-right: 0; padding-bottom: 52px; }
-  .port-week > button { top: 44px; }
+  .port-week > details:not([open]) { flex-basis: 100%; }
 }
 .port-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .port-footer > button { max-width: 100%; overflow-wrap: anywhere; }

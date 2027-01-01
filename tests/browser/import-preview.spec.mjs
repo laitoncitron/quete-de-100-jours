@@ -1004,3 +1004,68 @@ export async function openVoyageStore(indexedDB) {
   const afterRetry = await readStore(page);
   expect(afterRetry).toEqual(afterFirst);
 });
+
+test.describe('Port navigation on a narrow map (#15)', () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 760 } });
+
+  test('keeps one entry, correct council and unchanged records across weeks', async ({ page }) => {
+    const entry = makeEntry('map-port', '架空の海図');
+    Object.assign(entry.data, {
+      step: 'map', departedOn: '2026-12-07', names: { adventurer: '架空', fairy: '架空' },
+      ports: { '29': { whereAmI: '架空の港', savedOn: '2027-01-04' } }
+    });
+    const setDay = day => page.clock.setFixedTime(new Date(2026, 11, 6 + day, 12));
+    await setDay(28);
+    await page.goto(origin + '/import-preview.html');
+    await page.getByLabel('航海データのJSON').setInputFiles(fixtureFile([entry], entry.id));
+    await page.getByRole('button', { name: '取り込む' }).click();
+    await expect(page.getByRole('status')).toContainText('現在の航海：架空の海図');
+    await page.getByRole('link', { name: '新版の航海を開く' }).click();
+    await expect(page.getByText('DAY 28 / 100', { exact: true })).toBeVisible();
+    const before = await readStore(page);
+    await expect(page.getByRole('button', { name: /FIRST PORT/ })).toBeDisabled();
+    for (const [week, day] of [[4, 29], [7, 50], [11, 78]]) {
+      await setDay(day);
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await expect(page.getByText('DAY ' + day + ' / 100', { exact: true })).toBeVisible();
+      const row = page.locator('.port-week').filter({ hasText: '第' + week + '週' });
+      const summary = row.locator('summary');
+      const port = row.getByRole('button', { name: week === 4 ? /FIRST PORT.*記録済み/ : /準備中/ });
+      const council = row.getByRole('button', { name: '第' + (week + 1) + '回 航路会議へ' });
+      async function checkLayout(open) {
+        await expect(port).toHaveCount(1);
+        await expect(row.locator(open ? '.port-footer button:last-child' : 'details:not([open]) + button')).toBeVisible();
+        for (const size of ['100%', '200%']) {
+          await page.evaluate(value => { document.documentElement.style.fontSize = value; }, size);
+          const a = await (open ? council : summary).boundingBox();
+          const b = await port.boundingBox();
+          expect(a.y + a.height <= b.y + 1 || a.x + a.width <= b.x + 1).toBeTruthy();
+          expect(b.x).toBeGreaterThanOrEqual(0);
+          expect(b.x + b.width).toBeLessThanOrEqual(320);
+          expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy();
+        }
+      }
+      await checkLayout(true);
+      await summary.focus();
+      await expect(summary).toBeFocused();
+      await summary.press('Enter');
+      await checkLayout(false);
+      await summary.tap();
+      await checkLayout(true);
+      if (week === 4) {
+        await port.focus();
+        await expect(port).toBeFocused();
+        await port.tap();
+        await expect(page.getByLabel('今、私はどこにいる？')).toHaveValue('架空の港');
+        await page.getByRole('button', { name: '海図へ戻る' }).tap();
+        await checkLayout(true);
+      } else {
+        await expect(port).toBeDisabled();
+      }
+      await council.tap();
+      await expect(page.getByRole('heading', { name: '第' + (week + 1) + '回 航路会議' })).toBeVisible();
+      await page.getByRole('button', { name: '海図へ戻る' }).tap();
+      expect(await readStore(page)).toEqual(before);
+    }
+  });
+});
