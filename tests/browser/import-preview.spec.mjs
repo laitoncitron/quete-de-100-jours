@@ -674,7 +674,14 @@ test('FIRST PORT opens on DAY 29, saves with unknown fields preserved, copies co
   await page.reload();
   await expect(page.getByText('DAY 29 / 100', { exact: true })).toBeVisible();
   const portButton = page.getByRole('button', { name: '⚓ FIRST PORT（DAY29）' });
-  await expect(portButton).toBeVisible();
+  const weekFour = page.locator('.port-week').filter({ has: portButton });
+  const summary = weekFour.locator('summary');
+  await expect(weekFour.locator('.port-footer').getByRole('button', { name: /FIRST PORT/ })).toBeVisible();
+  await summary.click();
+  await expect(weekFour.locator('details:not([open]) + button')).toBeVisible();
+  await expect(portButton).toHaveCount(1);
+  await summary.click();
+  await expect(weekFour.locator('.port-footer button')).toHaveCount(2);
   await portButton.click();
   await expect(page.getByRole('heading', { name: 'Première escale / FIRST PORT / 最初の寄港地' })).toBeVisible();
 
