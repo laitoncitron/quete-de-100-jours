@@ -775,9 +775,10 @@ function map(returnWeek) {
       grid.append(cell);
     }
     const group = disclosure('第' + week + '週　DAY ' + first + '–' + (first + 6), grid);
+    let nextCouncil;
     if (week === 1 || (useNewStorage && week < 14)) {
       const number = week + 1;
-      const nextCouncil = button(useNewStorage ? '第' + number + '回 航路会議へ' : '第2回 航路会議プレビューへ',
+      nextCouncil = button(useNewStorage ? '第' + number + '回 航路会議へ' : '第2回 航路会議プレビューへ',
         () => councilPreview(number), 'secondary');
       councilPreviews.push({ number, control: nextCouncil });
       group.append(nextCouncil);
@@ -789,7 +790,17 @@ function map(returnWeek) {
         : button('⚓ 寄港地（DAY' + (week === 7 ? '50' : '78') + '・準備中）', null, 'secondary');
       if (week === 4) firstPortControl = port;
       const row = element('div', undefined, 'port-week');
-      row.append(group, port);
+      const footer = element('div', undefined, 'port-footer');
+      footer.append(nextCouncil);
+      group.append(footer);
+      row.append(group);
+      // Keep one control so date and saved-state updates follow it.
+      function placePort() {
+        const target = group.open ? footer : row;
+        if (port.parentNode !== target) target.append(port);
+      }
+      group.addEventListener('toggle', placePort);
+      placePort();
       app.append(row);
     } else {
       if ([4, 7, 11].includes(week)) group.append(element('p', '⚓ 寄港地（準備中）', 'muted'));
