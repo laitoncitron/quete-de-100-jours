@@ -34,7 +34,7 @@
 ### 既提供・自然受入（追加開発指示なし）
 
 - [#11](https://github.com/laitoncitron/quete-de-100-jours/issues/11)：[PR #104](https://github.com/laitoncitron/quete-de-100-jours/pull/104) マージ3cfab53・[Pages成功](https://github.com/laitoncitron/quete-de-100-jours/actions/runs/51047958526)。次回自然会議で目的地表示・保存/再読込・翌週方針参照を受入。
-- [#15](https://github.com/laitoncitron/quete-de-100-jours/issues/15)：[PR #93](https://github.com/laitoncitron/quete-de-100-jours/pull/93) マージcfd2ce1・[Pages成功](https://github.com/laitoncitron/quete-de-100-jours/actions/runs/51053822964)。独立QA・隔離Mac Safari確認済。自然DAY29で入口/保存/再表示/コピーを受入。後続#74〜77は別。
+- [#15](https://github.com/laitoncitron/quete-de-100-jours/issues/15)：[PR #93](https://github.com/laitoncitron/quete-de-100-jours/pull/93) マージcfd2ce1・[Pages成功](https://github.com/laitoncitron/quete-de-100-jours/actions/runs/51053822964)。独立QA・隔離Mac Safari確認済。自然DAY29で入口/保存/再表示/コピーを受入。後続#74〜77は別。 [PR #112](https://github.com/laitoncitron/quete-de-100-jours/pull/112#issuecomment-8301570696) の下部配置は公開済。自然利用時に開週の下部・閉週の見出しに入口が一つだけ出ることと、寄港地を開いて戻り再訪できることを確認。通常の記録機会があれば保存・再表示も確認。
 - [#13](https://github.com/laitoncitron/quete-de-100-jours/issues/13)：W1a #85/W1b [#81](https://github.com/laitoncitron/quete-de-100-jours/pull/81)提供済み、4L補助問い開閉/自由記述受入残。W2 MVL [今期開発外](https://github.com/laitoncitron/quete-de-100-jours/issues/13#issuecomment-7950883024)、個別4Lは#94。
 - [#68](https://github.com/laitoncitron/quete-de-100-jours/issues/68)：[#83](https://github.com/laitoncitron/quete-de-100-jours/pull/83)公開・歓迎文表示受入済、朝夜別・二重表示等は自然利用で拾う。任意入力案内A/Bは別候補、今期実装外。
 - #31/#78/#92はクローズ確認済み。#81/#82/#83/#93/#104は公開済み。Open PR 0件（開始時点）。既存CI/QA証跡の適用範囲を確認し、不要な重複試験は行わない。
